@@ -48,4 +48,26 @@ module.exports = {
   meetings: [
     { meetingType: 'Annual Planning Meeting', meetingDate: '2026-07-16', meetingTime: '09:00', venue: 'IMSB F-8/3', minutesIssued: false },
   ],
+  // Staff detail (sanctioned / filled posts), from the school's staff position sheet
+  posts: [
+    { category: 'TEACHING', post: 'PRINCIPAL', sanctioned: 1, filled: 1 },
+    { category: 'TEACHING', post: 'V. PRINCIPAL', sanctioned: 1, filled: 1 },
+    { category: 'TEACHING', post: 'SST', sanctioned: 25, filled: 19 },
+    { category: 'TEACHING', post: 'SST (PHY)', sanctioned: 1, filled: 1 },
+    { category: 'TEACHING', post: 'SET (DM)', sanctioned: 1, filled: 1 },
+    { category: 'NON_TEACHING', post: 'LIBRARIAN', sanctioned: 1, filled: 0 },
+    { category: 'NON_TEACHING', post: 'ACCOUNTANT', sanctioned: 1, filled: 1 },
+    { category: 'NON_TEACHING', post: 'LOWER DIVISION CLERK', sanctioned: 1, filled: 1 },
+    { category: 'NON_TEACHING', post: 'D.M.O', sanctioned: 1, filled: 1 },
+    { category: 'NON_TEACHING', post: 'COMPUTER LAB INCHARGE', sanctioned: 1, filled: 1 },
+    { category: 'NON_TEACHING', post: 'COMPUTER LAB ATTENDANT', sanctioned: 1, filled: 0 },
+    { category: 'NON_TEACHING', post: 'LAB ATTENDANT', sanctioned: 1, filled: 1 },
+    { category: 'NON_TEACHING', post: 'NAIB QASID', sanctioned: 3, filled: 2 },
+    { category: 'NON_TEACHING', post: 'FRASH', sanctioned: 1, filled: 1 },
+    { category: 'NON_TEACHING', post: 'CHOWKIDAR', sanctioned: 2, filled: 2 },
+    { category: 'NON_TEACHING', post: 'CONDUCTOR', sanctioned: 1, filled: 1 },
+    { category: 'NON_TEACHING', post: 'S/WORKER', sanctioned: 1, filled: 1 },
+    { category: 'NON_TEACHING', post: 'WATER MAN', sanctioned: 1, filled: 0 },
+    { category: 'NON_TEACHING', post: 'DRIVER', sanctioned: 1, filled: 0 },
+  ],
 };
