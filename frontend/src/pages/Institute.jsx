@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import client from '../api/client';
 import PageHeader from '../components/PageHeader';
 import printElement from './timetable/printElement';
+import StaffDetail from './institute/StaffDetail';
 import { refreshInstitute, useSchoolInfo } from '../context/useSchoolInfo';
 
 // Institute Data: the school's own profile, laid out like the FEMIS school
@@ -478,6 +479,11 @@ export default function Institute() {
             + Add meeting
           </button>
         </div>
+      </Section>
+
+      {/* 4. Staff detail: sanctioned / filled posts (saved on its own; feeds the dashboard) */}
+      <Section title="Staff Detail" hint="Sanctioned and filled posts. The dashboard staff summary shows these figures.">
+        <StaffDetail />
       </Section>
 
       {/* extra: used on printouts */}
