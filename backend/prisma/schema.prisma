@@ -971,3 +971,16 @@ model InstituteFile {
   size      Int
   updatedAt DateTime @updatedAt
 }
+
+// Staff detail: the sanctioned posts of the school and how many are filled
+// (the "staff position" sheet). Vacant is never stored: it is sanctioned
+// minus filled, worked out wherever it is shown.
+model InstitutePost {
+  id         Int    @id @default(autoincrement())
+  // TEACHING or NON_TEACHING
+  category   String
+  post       String
+  sanctioned Int    @default(0)
+  filled     Int    @default(0)
+  sortOrder  Int    @default(0)
+}
