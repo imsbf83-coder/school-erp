@@ -13,7 +13,8 @@ export default function Dashboard() {
     async function load() {
       try {
         const [studentsRes, staffRes, classesRes] = await Promise.all([
-          client.get('/students', { params: { pageSize: 1 } }),
+          // only students currently on the roll: Struck Off, SLC, Passout (and Suspended) are not "active"
+          client.get('/students', { params: { status: 'REGULAR', pageSize: 1 } }),
           client.get('/staff'),
           client.get('/classes'),
         ]);
