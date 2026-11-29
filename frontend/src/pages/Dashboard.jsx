@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 
 export default function Dashboard() {
   const { user } = useAuth();
-  const [stats, setStats] = useState({ students: 0, staff: 0, classes: 0 });
+  const [stats, setStats] = useState({ students: 0, teaching: 0, nonTeaching: 0, classes: 0 });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -17,9 +17,14 @@ export default function Dashboard() {
           client.get('/staff'),
           client.get('/classes'),
         ]);
+        // Current staff only: people who have resigned or been terminated are
+        // not counted. Staff on leave still work here, so they are counted.
+        const current = staffRes.data.filter((m) => m.status !== 'RESIGNED' && m.status !== 'TERMINATED');
+        const teaching = current.filter((m) => m.category === 'TEACHING').length;
         setStats({
           students: studentsRes.data.total,
-          staff: staffRes.data.length,
+          teaching,
+          nonTeaching: current.length - teaching,
           classes: classesRes.data.length,
         });
       } catch (e) {
@@ -31,29 +36,34 @@ export default function Dashboard() {
     load();
   }, []);
 
-  const cards = [
+  const schoolCards = [
     { label: 'Active Students', value: stats.students, to: '/students', accent: '#2F7D5A' },
-    { label: 'Staff Members', value: stats.staff, to: '/staff', accent: '#2E6E8E' },
     { label: 'Classes', value: stats.classes, to: '/students', accent: '#B4903D' },
   ];
+  const staffCards = [
+    { label: 'Teaching Staff', value: stats.teaching, to: '/staff', accent: '#2E6E8E' },
+    { label: 'Non-Teaching Staff', value: stats.nonTeaching, to: '/staff', accent: '#6B5B95' },
+    { label: 'Total Staff', value: stats.teaching + stats.nonTeaching, to: '/staff', accent: '#1F2A44' },
+  ];
+
+  const renderCard = (c) => (
+    <Link
+      key={c.label}
+      to={c.to}
+      className="bg-white border border-ink/10 rounded-lg p-6 hover:shadow-md transition-shadow"
+    >
+      <div className="w-2 h-8 rounded-full mb-4" style={{ backgroundColor: c.accent }} />
+      <p className="font-display text-4xl text-ink">{loading ? '—' : c.value}</p>
+      <p className="text-sm text-slate2 mt-1">{c.label}</p>
+    </Link>
+  );
 
   return (
     <div>
       <PageHeader eyebrow="Overview" title={`Welcome back, ${user?.name?.split(' ')[0] || ''}`} />
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-10">
-        {cards.map((c) => (
-          <Link
-            key={c.label}
-            to={c.to}
-            className="bg-white border border-ink/10 rounded-lg p-6 hover:shadow-md transition-shadow"
-          >
-            <div className="w-2 h-8 rounded-full mb-4" style={{ backgroundColor: c.accent }} />
-            <p className="font-display text-4xl text-ink">{loading ? '—' : c.value}</p>
-            <p className="text-sm text-slate2 mt-1">{c.label}</p>
-          </Link>
-        ))}
-      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-5">{schoolCards.map(renderCard)}</div>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-10">{staffCards.map(renderCard)}</div>
 
       <div className="bg-white border border-ink/10 rounded-lg p-6">
         <h3 className="font-display text-lg text-ink mb-3">Quick actions</h3>
