@@ -274,4 +274,81 @@ router.delete(
   })
 );
 
+// ---- staff detail: sanctioned / filled posts ----
+
+const CATEGORIES = ['TEACHING', 'NON_TEACHING'];
+
+// Vacant = sanctioned - filled, never below 0 (extra staff do not make a negative vacancy)
+function summarize(posts) {
+  const blank = () => ({ sanctioned: 0, filled: 0, vacant: 0 });
+  const out = { teaching: blank(), nonTeaching: blank(), total: blank() };
+  for (const p of posts) {
+    const g = p.category === 'TEACHING' ? out.teaching : out.nonTeaching;
+    const vacant = Math.max(0, p.sanctioned - p.filled);
+    for (const t of [g, out.total]) {
+      t.sanctioned += p.sanctioned;
+      t.filled += p.filled;
+      t.vacant += vacant;
+    }
+  }
+  return out;
+}
+
+async function loadPosts() {
+  const rows = await prisma.institutePost.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] });
+  if (rows.length) {
+    return { saved: true, posts: rows.map((r) => ({ category: r.category, post: r.post, sanctioned: r.sanctioned, filled: r.filled })) };
+  }
+  // nothing saved yet: the figures from the school's staff position sheet
+  return { saved: false, posts: DEFAULTS.posts };
+}
+
+// GET /api/institute/staff-detail  - the editable list
+router.get(
+  '/staff-detail',
+  canEdit,
+  asyncHandler(async (req, res) => {
+    res.json(await loadPosts());
+  })
+);
+
+// PUT /api/institute/staff-detail  { posts: [{ category, post, sanctioned, filled }] }
+router.put(
+  '/staff-detail',
+  canEdit,
+  asyncHandler(async (req, res) => {
+    const raw = Array.isArray(req.body.posts) ? req.body.posts : [];
+    if (!raw.length) return res.status(400).json({ error: 'Add at least one post.' });
+
+    const clean = [];
+    for (let i = 0; i < raw.length; i += 1) {
+      const p = raw[i] || {};
+      const post = String(p.post || '').trim().toUpperCase().slice(0, 80);
+      if (!CATEGORIES.includes(p.category)) return res.status(400).json({ error: `Row ${i + 1}: choose Teaching or Non-Teaching.` });
+      if (!post) return res.status(400).json({ error: `Row ${i + 1}: the post name is required.` });
+      const count = (v) => (v === '' || v === null || v === undefined ? 0 : Number(v));
+      const sanctioned = count(p.sanctioned);
+      const filled = count(p.filled);
+      for (const [label, n] of [['Sanctioned', sanctioned], ['Filled', filled]]) {
+        if (!Number.isInteger(n) || n < 0 || n > 9999) {
+          return res.status(400).json({ error: `${post}: ${label} must be a whole number from 0 to 9999.` });
+        }
+      }
+      clean.push({ category: p.category, post, sanctioned, filled, sortOrder: i });
+    }
+
+    await prisma.$transaction([prisma.institutePost.deleteMany({}), prisma.institutePost.createMany({ data: clean })]);
+    res.json({ saved: true, summary: summarize(clean) });
+  })
+);
+
+// GET /api/institute/staff-summary  - totals for the dashboard; open to every logged-in user
+router.get(
+  '/staff-summary',
+  asyncHandler(async (req, res) => {
+    const { saved, posts } = await loadPosts();
+    res.json({ saved, ...summarize(posts) });
+  })
+);
+
 module.exports = router;
