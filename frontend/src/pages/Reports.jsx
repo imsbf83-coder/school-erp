@@ -1245,6 +1245,15 @@ function AttendanceReport({ classes }) {
   );
 }
 
+// today's date on this device as YYYY-MM-DD (toISOString() would give the
+// previous day in the early morning in Pakistan)
+function localToday() {
+  const n = new Date();
+  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+}
+const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
 // ---- Daily / Monthly Attendance Summary — one row per class+section:
 // Total Students, Present, On Leave, Absent. Daily is a single day's
 // snapshot; Monthly sums the same counts across every working day in that
@@ -1252,8 +1261,8 @@ function AttendanceReport({ classes }) {
 // Students — they're counts of markings across the month, not a headcount).
 function AttendanceSummaryReport() {
   const [mode, setMode] = useState('daily'); // 'daily' | 'monthly'
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [date, setDate] = useState(() => localToday());
+  const [month, setMonth] = useState(() => localToday().slice(0, 7));
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -1277,6 +1286,7 @@ function AttendanceSummaryReport() {
     exportRowsToCSV(
       `attendance-summary-${mode === 'daily' ? date : month}.csv`,
       [
+        { key: 'period', label: mode === 'daily' ? 'Date' : 'Month' },
         { key: 'className', label: 'Class' },
         { key: 'section', label: 'Section' },
         { key: 'totalStudents', label: 'Total Students' },
@@ -1284,9 +1294,19 @@ function AttendanceSummaryReport() {
         { key: 'leave', label: 'On Leave' },
         { key: 'absent', label: 'Absent' },
       ],
-      rows.map((r) => ({ ...r, section: r.section || '—' }))
+      rows.map((r) => ({ ...r, period: mode === 'daily' ? date : month, section: r.section || '—' }))
     );
   }
+
+  // The date / month this report is for, shown on screen and on the printout
+  const periodLabel =
+    mode === 'daily'
+      ? date
+        ? `Date: ${WEEKDAY_NAMES[new Date(`${date}T00:00:00Z`).getUTCDay()]}, ${date.slice(8, 10)}-${date.slice(5, 7)}-${date.slice(0, 4)}`
+        : ''
+      : month
+        ? `Month: ${MONTH_NAMES[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`
+        : '';
 
   const totals = rows.reduce(
     (acc, r) => ({
@@ -1301,6 +1321,7 @@ function AttendanceSummaryReport() {
   return (
     <div>
       <ReportTitle>Daily / Monthly Attendance Summary</ReportTitle>
+      {periodLabel && <p className="text-sm font-medium text-ink mb-3">{periodLabel}</p>}
 
       <div className="flex flex-wrap gap-4 mb-4 items-end print:hidden">
         <div className="flex gap-2">
