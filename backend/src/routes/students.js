@@ -31,6 +31,7 @@ const createStudentValidation = [
   body('fatherCnic').optional({ nullable: true }).trim(),
   body('bFormNumber').optional({ nullable: true }).trim(),
   body('religion').optional({ nullable: true }).trim(),
+  body('registrationNumber').optional({ nullable: true }).trim(),
   body('photoUrl').optional({ nullable: true }).trim(),
   body('busPickupPoint').optional({ nullable: true }).trim(),
   body('busFeeDiscountReason').optional({ nullable: true }).trim(),
@@ -46,6 +47,7 @@ const updateStudentValidation = [
   body('orphanStatus').optional({ nullable: true }).isIn(['NONE', 'SINGLE', 'DOUBLE', '']),
   body('busRouteId').optional({ nullable: true }).isInt({ min: 1 }),
   body('busFeeDiscount').optional({ nullable: true }).isFloat({ min: 0 }),
+  body('registrationNumber').optional({ nullable: true }).trim(),
   body('status').optional().isIn(['REGULAR', 'STRUCK_OFF', 'SLC', 'PASSOUT']),
 ];
 
@@ -309,6 +311,7 @@ router.post('/', createStudentValidation, async (req, res, next) => {
     if (d.fatherCnic) data.fatherCnic = d.fatherCnic;
     if (d.bFormNumber) data.bFormNumber = d.bFormNumber;
     if (d.religion) data.religion = d.religion;
+    if (d.registrationNumber) data.registrationNumber = d.registrationNumber;
     if (d.photoUrl) data.photoUrl = d.photoUrl;
     if (d.busRouteId) data.busRouteId = Number(d.busRouteId);
     if (d.busPickupPoint) data.busPickupPoint = d.busPickupPoint;
@@ -399,6 +402,7 @@ router.post(
               bFormNumber: r.bFormNumber || null,
               fatherCnic: r.fatherCnic || null,
               religion: r.religion || null,
+              registrationNumber: r.registrationNumber || null,
               address: r.address || null,
               studentGroup: studentGroupRaw || null,
               orphanStatus: orphanStatusRaw,
@@ -475,7 +479,7 @@ router.put('/:id', updateStudentValidation, async (req, res, next) => {
       'firstName', 'lastName', 'gender', 'classId', 'section',
       'rollNumber', 'guardianName', 'guardianPhone', 'guardianEmail',
       'guardianRelation', 'phone', 'email', 'address',
-      'fatherCnic', 'bFormNumber', 'religion', 'photoUrl',
+      'fatherCnic', 'bFormNumber', 'religion', 'registrationNumber', 'photoUrl',
       'studentGroup', 'orphanStatus', 'status',
       'busRouteId', 'busPickupPoint', 'busFeeDiscount', 'busFeeDiscountReason',
     ];
@@ -515,7 +519,7 @@ router.post('/:id/readmit', async (req, res, next) => {
       });
     }
 
-    const { admissionNumber, classId, section, rollNumber } = clean(req.body);
+    const { admissionNumber, classId, section, rollNumber, registrationNumber } = clean(req.body);
     if (!admissionNumber || !classId) {
       return res.status(400).json({ error: 'A new admission number and class are required.' });
     }
@@ -545,6 +549,7 @@ router.post('/:id/readmit', async (req, res, next) => {
         fatherCnic: old.fatherCnic,
         bFormNumber: old.bFormNumber,
         religion: old.religion,
+        registrationNumber: registrationNumber || null,
         studentGroup: old.studentGroup,
         orphanStatus: old.orphanStatus,
         classId: cls.id,
