@@ -12,11 +12,11 @@ import { sectionsFor, sectionsForMany } from '../utils/sections';
 // the "Add student" form (which has no gender field either).
 const STUDENT_TEMPLATE_HEADERS = [
   'Admission No.', 'Student Name', 'Father Name', 'Contact No.', 'Date of Birth', 'Class',
-  'Section', 'B-Form No.', 'Father CNIC', 'Religion', 'Address', 'Group (9th/10th only)', 'Orphan Status',
+  'Section', 'B-Form No.', 'Father CNIC', 'Religion', 'FBISE FBISE FBISE Reg. No. (9th/10th)', 'Address', 'Group (9th/10th only)', 'Orphan Status',
 ];
 const STUDENT_TEMPLATE_EXAMPLE = [
   'STU-0010', 'Bilal Ahmed', 'Riaz Ahmed', '0300-1234567', '2014-03-12', '9th',
-  'A', '3520112345678', '35201-1234567-8', 'Islam', 'House 12, Street 4, Islamabad', 'Computer', 'None',
+  'A', '3520112345678', '35201-1234567-8', 'Islam', 'FBISE-2026-0101', 'House 12, Street 4, Islamabad', 'Computer', 'None',
 ];
 
 function splitStudentName(fullName) {
@@ -38,10 +38,19 @@ function mapImportRow(row) {
     bFormNumber: row['B-Form No.'],
     fatherCnic: row['Father CNIC'],
     religion: row['Religion'],
+    registrationNumber: row['FBISE FBISE Reg. No. (9th/10th)'],
     address: row['Address'],
     studentGroup: row['Group (9th/10th only)'],
     orphanStatus: row['Orphan Status'],
   };
+}
+
+// Class 9 and 10 (and their common spellings) are the matriculation classes —
+// the only ones that carry a board Registration Number.
+function isMatricClass(name) {
+  const n = String(name || '').toLowerCase();
+  // "9", "10" not part of a bigger number; or the words ix/x/ninth/tenth/matric
+  return /(^|\D)(9|10)(\D|$)/.test(n) || /\b(ix|x|ninth|tenth|matric)\b/.test(n);
 }
 
 const emptyForm = {
@@ -53,6 +62,7 @@ const emptyForm = {
   classId: '',
   section: '',
   rollNumber: '',
+  registrationNumber: '',
   guardianName: '',
   guardianPhone: '',
   fatherCnic: '',
@@ -188,6 +198,7 @@ export default function Students() {
       classId: s.classId || '',
       section: s.section || '',
       rollNumber: s.rollNumber || '',
+      registrationNumber: s.registrationNumber || '',
       guardianName: s.guardianName || '',
       guardianPhone: s.guardianPhone || '',
       fatherCnic: s.fatherCnic || '',
@@ -509,6 +520,82 @@ export default function Students() {
     }
   }
 
+  // ---- Export / Print / PDF ----
+
+  const addClassIsMatric = isMatricClass(classes.find((c) => String(c.id) === String(form.classId))?.name);
+  const fullEditClassIsMatric = isMatricClass(classes.find((c) => String(c.id) === String(fullEditForm?.classId))?.name);
+
+  function csvEscape(v) {
+    const s = String(v ?? '');
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  }
+
+  function exportCSV() {
+    const headers = ['Admission No.', 'Student Name', 'Class', 'Section', 'FBISE Reg. No.', 'Religion', 'Father Name', 'Guardian Phone', 'Orphan Status', 'Status'];
+    const rows = students.map((s) => [
+      s.admissionNumber,
+      `${s.firstName} ${s.lastName}`,
+      s.class?.name || '',
+      s.section || '',
+      isMatricClass(s.class?.name) ? (s.registrationNumber || '') : '',
+      s.religion || '',
+      s.guardianName || '',
+      s.guardianPhone || '',
+      s.orphanStatus || '',
+      s.status || '',
+    ]);
+    const csv = [headers, ...rows].map((r) => r.map(csvEscape).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `students_${todayISO()}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function exportPrint(mode) {
+    const w = window.open('', '_blank', 'width=980,height=720');
+    if (!w) {
+      setError('Your browser blocked the print window. Allow pop-ups for this site and try again.');
+      return;
+    }
+    const title = mode === 'pdf' ? 'Save as PDF' : 'Print';
+    const rows = students.map((s) => {
+      const reg = isMatricClass(s.class?.name) ? (s.registrationNumber || '—') : '—';
+      return `<tr>
+        <td>${s.admissionNumber}</td>
+        <td>${s.firstName} ${s.lastName}</td>
+        <td>${s.class?.name || ''} ${s.section || ''}</td>
+        <td>${s.religion || '—'}</td>
+        <td>${reg}</td>
+        <td>${s.guardianName || ''}</td>
+        <td>${s.orphanStatus || '—'}</td>
+        <td>${s.status || ''}</td>
+      </tr>`;
+    }).join('');
+    w.document.write(`<!doctype html><html><head><title>${title} — Students</title><style>
+      body{font-family:Arial,Helvetica,sans-serif;margin:24px;color:#111}
+      h2{margin:0 0 4px;font-size:18px}
+      .sub{color:#666;font-size:12px;margin-bottom:16px}
+      table{width:100%;border-collapse:collapse;font-size:12px}
+      th,td{border:1px solid #bbb;padding:6px 8px;text-align:left;vertical-align:top}
+      th{background:#f0f0f0}
+      @media print{body{margin:0}}
+    </style></head><body>
+    <h2>The Register — Students</h2>
+    <div class="sub">${students.length} student(s) · generated ${new Date().toLocaleString()}</div>
+    <table>
+      <thead><tr><th>Adm. No.</th><th>Name</th><th>Class</th><th>Religion</th><th>FBISE Reg. No.</th><th>Father Name</th><th>Orphan</th><th>Status</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <script>window.onload=function(){setTimeout(function(){window.print()},150)}<\/script>
+    </body></html>`);
+    w.document.close();
+  }
+
   return (
     <div>
       <PageHeader
@@ -516,6 +603,39 @@ export default function Students() {
         title="Students"
         action={
           <div className="flex gap-2">
+            <div className="relative">
+              <button
+                onClick={() => setShowExport((v) => !v)}
+                className="text-sm px-4 py-2 rounded-md border border-ink/20 hover:bg-white"
+              >
+                Export ▾
+              </button>
+              {showExport && (
+                <>
+                  <div className="fixed inset-0 z-30" onClick={() => setShowExport(false)} />
+                  <div className="absolute right-0 mt-1 z-40 bg-white border border-ink/10 rounded-md shadow-lg w-44 py-1">
+                    <button
+                      onClick={() => { setShowExport(false); exportCSV(); }}
+                      className="block w-full text-left px-4 py-2 text-sm hover:bg-paper"
+                    >
+                      Export CSV
+                    </button>
+                    <button
+                      onClick={() => { setShowExport(false); exportPrint('print'); }}
+                      className="block w-full text-left px-4 py-2 text-sm hover:bg-paper"
+                    >
+                      Print
+                    </button>
+                    <button
+                      onClick={() => { setShowExport(false); exportPrint('pdf'); }}
+                      className="block w-full text-left px-4 py-2 text-sm hover:bg-paper"
+                    >
+                      Save as PDF
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
             <button
               onClick={() => { setShowImport((v) => !v); setShowForm(false); }}
               className="text-sm px-4 py-2 rounded-md border border-ink/20 hover:bg-white"
@@ -577,6 +697,9 @@ export default function Students() {
             </div>
             <Field label="Section" value={form.section} onChange={(v) => setForm({ ...form, section: v })} />
             <Field label="Roll number" value={form.rollNumber} onChange={(v) => setForm({ ...form, rollNumber: v })} />
+            {addClassIsMatric && (
+              <Field label="FBISE Reg. No. (9th/10th)" value={form.registrationNumber} onChange={(v) => setForm({ ...form, registrationNumber: v })} placeholder="e.g. FBISE-2026-0101" />
+            )}
             <Field label="Father name" value={form.guardianName} onChange={(v) => setForm({ ...form, guardianName: v })} required />
             <Field label="Contact No." value={form.guardianPhone} onChange={(v) => setForm({ ...form, guardianPhone: v })} placeholder="0300-1234567" />
             <Field label="Father CNIC" value={form.fatherCnic} onChange={(v) => setForm({ ...form, fatherCnic: v })} placeholder="35201-1234567-8" />
@@ -767,7 +890,7 @@ export default function Students() {
       {bulkMessage && <p className="text-present text-sm mb-4">{bulkMessage}</p>}
 
       <div className="bg-white border border-ink/10 rounded-lg overflow-x-auto">
-        <table className="register-table w-full text-sm min-w-[1200px]">
+        <table className="register-table w-full text-sm min-w-[1360px]">
           <thead>
             <tr className="border-b border-ink/10 text-left">
               <th className="px-4 py-3">
@@ -782,7 +905,9 @@ export default function Students() {
               <th className="px-4 py-3">Name</th>
               <th className="px-4 py-3">Class</th>
               <th className="px-4 py-3">Group</th>
+              <th className="px-4 py-3">FBISE Reg. No.</th>
               <th className="px-4 py-3">Father Name</th>
+              <th className="px-4 py-3">Religion</th>
               <th className="px-4 py-3">Orphan</th>
               <th className="px-4 py-3">Bus Route</th>
               <th className="px-4 py-3">Status</th>
@@ -792,9 +917,9 @@ export default function Students() {
           </thead>
           <tbody>
             {loading ? (
-              <tr><td className="px-4 py-6 text-slate2" colSpan={12}>Loading…</td></tr>
+              <tr><td className="px-4 py-6 text-slate2" colSpan={14}>Loading…</td></tr>
             ) : students.length === 0 ? (
-              <tr><td className="px-4 py-6 text-slate2" colSpan={12}>No students found.</td></tr>
+              <tr><td className="px-4 py-6 text-slate2" colSpan={14}>No students found.</td></tr>
             ) : (
               students.map((s, idx) => (
                 <tr key={s.id} className="border-b border-ink/5 last:border-0">
@@ -820,7 +945,11 @@ export default function Students() {
                   <td className="px-4 py-3 text-slate2">
                     {s.studentGroup === 'COMPUTER' ? 'Computer Science' : s.studentGroup === 'BIOLOGY' ? 'Biology' : '—'}
                   </td>
+                  <td className="px-4 py-3 font-mono text-xs text-slate2">
+                    {isMatricClass(s.class?.name) ? (s.registrationNumber || '—') : '—'}
+                  </td>
                   <td className="px-4 py-3 text-slate2">{s.guardianName}</td>
+                  <td className="px-4 py-3 text-slate2">{s.religion || '—'}</td>
                   <td className="px-4 py-3">
                     {s.orphanStatus === 'DOUBLE' ? (
                       <span className="text-xs px-2 py-1 rounded-full font-medium bg-absent/10 text-absent">Double</span>
@@ -835,7 +964,8 @@ export default function Students() {
                       value={s.busRouteId || ''}
                       disabled={savingId === s.id}
                       onChange={(e) => handleBusRouteChange(s.id, e.target.value)}
-                      className="text-xs border border-ink/20 rounded-md px-2 py-1 bg-white disabled:opacity-50"
+                      className="text-xs border border-ink/20 rounded-md px-2 py-1 bg-white disabled:opacity-50 max-w-[7rem]"
+                      style={{ textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}
                     >
                       <option value="">Not on bus</option>
                       {busRoutes.map((r) => (
@@ -1222,6 +1352,9 @@ export default function Students() {
               <Field label="Father CNIC" value={fullEditForm.fatherCnic} onChange={(v) => setFullEditForm({ ...fullEditForm, fatherCnic: v })} />
               <Field label="B-Form number" value={fullEditForm.bFormNumber} onChange={(v) => setFullEditForm({ ...fullEditForm, bFormNumber: v })} />
               <Field label="Religion" value={fullEditForm.religion} onChange={(v) => setFullEditForm({ ...fullEditForm, religion: v })} />
+              {fullEditClassIsMatric && (
+                <Field label="FBISE FBISE FBISE Reg. No. (9th/10th)" value={fullEditForm.registrationNumber} onChange={(v) => setFullEditForm({ ...fullEditForm, registrationNumber: v })} placeholder="e.g. REG-2026-0101" />
+              )}
 
               <div>
                 <label className="block text-sm text-slate2 mb-1">Group (9th/10th only)</label>
