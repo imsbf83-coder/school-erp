@@ -53,6 +53,11 @@ model User {
   // and optionally a TEACHER account with extra duties beyond their own
   // classes) — see utils/permissions.js.
   permissions StaffPermission[]
+
+  // Questions Bank relations
+  questionsCreated    Question[]       @relation("QuestionCreatedBy")
+  blueprintsCreated   Blueprint[]      @relation("BlueprintCreatedBy")
+  papersCreated       GeneratedPaper[] @relation("PaperCreatedBy")
 }
 
 // Join table: which class(es) a TEACHER user is scoped to. A row here means
@@ -199,6 +204,9 @@ model Class {
   timetableSchedules TimetableScheduleClass[]
   timetableEntries   TimetableEntry[]
   timetableArrangements TimetableArrangement[]
+
+  // Questions Bank
+  subjects Subject[]
 }
 
 // ---------- HOLIDAYS ----------
@@ -460,6 +468,9 @@ model Exam {
   classes ExamClass[]
 
   subjects ExamSubject[]
+
+  // Questions Bank
+  generatedPapers GeneratedPaper[] @relation("ExamPapers")
 }
 
 // Join table: which classes a given exam is held for.
@@ -983,4 +994,175 @@ model InstitutePost {
   sanctioned Int    @default(0)
   filled     Int    @default(0)
   sortOrder  Int    @default(0)
+}
+
+// ============================================================================
+// QUESTIONS BANK MODELS
+// ============================================================================
+
+// Question type enum (stored as String for SQLite compat; enforced at API layer)
+// One of: MCQ_SINGLE, MCQ_MULTIPLE, SHORT_ANSWER, LONG_ANSWER, TRUE_FALSE, FILL_BLANKS, MATCH_THE_FOLLOWING, CASE_STUDY
+model Question {
+  id          Int      @id @default(autoincrement())
+  type        String
+  text        String
+  content     String?   // MCQ options JSON, Match pairs JSON, Case study passage
+  answerKey   String?   // Expected answer / marking guide for subjective
+  partialCredit Boolean? @default(false) // For MCQ_MULTIPLE
+
+  marks       Int      @default(1)
+  // One of: EASY, MEDIUM, HARD
+  difficulty  String   @default("MEDIUM")
+  // Bloom's level: REMEMBER, UNDERSTAND, APPLY, ANALYZE, EVALUATE, CREATE
+  bloomLevel  String?
+  tags        String?
+
+  chapterId   Int
+  chapter     Chapter  @relation(fields: [chapterId], references: [id])
+
+  createdById Int
+  createdBy   User     @relation("QuestionCreatedBy", fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  paperQuestions PaperQuestion[]
+
+  @@index([chapterId])
+  @@index([type])
+  @@index([difficulty])
+  @@index([createdById])
+}
+
+model Chapter {
+  id          Int      @id @default(autoincrement())
+  name        String
+  order       Int      @default(0)
+
+  subjectId   Int
+  subject     Subject  @relation(fields: [subjectId], references: [id])
+
+  questions   Question[]
+  blueprintItems BlueprintItem[]
+
+  @@unique([subjectId, name])
+  @@index([subjectId])
+}
+
+model Subject {
+  id          Int      @id @default(autoincrement())
+  name        String
+  code        String?
+
+  classId     Int
+  class       Class    @relation(fields: [classId], references: [id])
+
+  chapters    Chapter[]
+  blueprints  Blueprint[]
+
+  @@unique([classId, name])
+  @@index([classId])
+}
+
+// Blueprint = a reusable exam paper specification (FBISE pattern, custom, etc.)
+model Blueprint {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String?
+  // One of: FBISE, CUSTOM, UNIT_TEST, MID_TERM, FINAL
+  category    String   @default("CUSTOM")
+  totalMarks  Int
+  duration    Int
+  instructions String?
+
+  classId     Int
+  class       Class    @relation(fields: [classId], references: [id])
+
+  subjectId   Int
+  subject     Subject  @relation(fields: [subjectId], references: [id])
+
+  items       BlueprintItem[]
+  papers      GeneratedPaper[]
+
+  createdById Int
+  createdBy   User     @relation("BlueprintCreatedBy", fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([classId, subjectId])
+  @@index([category])
+}
+
+// Each blueprint item specifies how many questions of what type/difficulty/marks from a chapter
+model BlueprintItem {
+  id          Int      @id @default(autoincrement())
+  blueprintId Int
+  blueprint   Blueprint @relation(fields: [blueprintId], references: [id], onDelete: Cascade)
+
+  chapterId   Int
+  chapter     Chapter  @relation(fields: [chapterId], references: [id])
+
+  // Filter criteria
+  // One of: MCQ_SINGLE, MCQ_MULTIPLE, SHORT_ANSWER, LONG_ANSWER, TRUE_FALSE, FILL_BLANKS, MATCH_THE_FOLLOWING, CASE_STUDY
+  questionType String?
+  // One of: EASY, MEDIUM, HARD
+  difficulty  String?
+  // Specific marks (e.g., 1, 2, 5) — if null, any marks
+  marks       Int?
+
+  // How many questions to pick matching above criteria
+  count       Int
+
+  @@index([blueprintId])
+  @@index([chapterId])
+}
+
+// A generated exam paper (one variant: Set A, Set B, Set C...)
+model GeneratedPaper {
+  id          Int      @id @default(autoincrement())
+  blueprintId Int
+  blueprint   Blueprint @relation(fields: [blueprintId], references: [id])
+
+  // Set identifier: "A", "B", "C" or "1", "2", "3"
+  setLabel    String
+  // Status: DRAFT, FINALIZED, PRINTED
+  status      String   @default("DRAFT")
+  title       String
+  // Optional: specific exam this paper is for
+  examId      Int?
+  exam        Exam?    @relation("ExamPapers", fields: [examId], references: [id])
+
+  questionPaperPdf String? // Student-facing paper
+  answerKeyPdf     String? // Teacher's marking key
+
+  questions   PaperQuestion[]
+
+  createdById Int
+  createdBy   User     @relation("PaperCreatedBy", fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([blueprintId, setLabel])
+  @@index([blueprintId])
+  @@index([status])
+  @@index([examId])
+}
+
+// Join table: which questions are in which generated paper, with order
+model PaperQuestion {
+  id              Int      @id @default(autoincrement())
+  paperId         Int
+  paper           GeneratedPaper @relation(fields: [paperId], references: [id], onDelete: Cascade)
+
+  questionId      Int
+  question        Question @relation(fields: [questionId], references: [id])
+
+  order           Int
+  // For MCQ: the shuffled option order for this specific paper (JSON array of option IDs)
+  shuffledOptions String?
+  // Actual marks allocated to this question in this paper (may differ from question.marks)
+  allocatedMarks  Int
+
+  @@unique([paperId, order])
+  @@index([paperId])
+  @@index([questionId])
 }
