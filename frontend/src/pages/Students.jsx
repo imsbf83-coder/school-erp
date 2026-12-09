@@ -12,7 +12,7 @@ import { sectionsFor, sectionsForMany } from '../utils/sections';
 // the "Add student" form (which has no gender field either).
 const STUDENT_TEMPLATE_HEADERS = [
   'Admission No.', 'Student Name', 'Father Name', 'Contact No.', 'Date of Birth', 'Class',
-  'Section', 'B-Form No.', 'Father CNIC', 'Religion', 'FBISE FBISE FBISE Reg. No. (9th/10th)', 'Address', 'Group (9th/10th only)', 'Orphan Status',
+  'Section', 'B-Form No.', 'Father CNIC', 'Religion', 'FBISE Reg. No. (9th/10th)', 'Address', 'Group (9th/10th only)', 'Orphan Status',
 ];
 const STUDENT_TEMPLATE_EXAMPLE = [
   'STU-0010', 'Bilal Ahmed', 'Riaz Ahmed', '0300-1234567', '2014-03-12', '9th',
@@ -38,7 +38,7 @@ function mapImportRow(row) {
     bFormNumber: row['B-Form No.'],
     fatherCnic: row['Father CNIC'],
     religion: row['Religion'],
-    registrationNumber: row['FBISE FBISE Reg. No. (9th/10th)'],
+    registrationNumber: row['FBISE Reg. No. (9th/10th)'],
     address: row['Address'],
     studentGroup: row['Group (9th/10th only)'],
     orphanStatus: row['Orphan Status'],
@@ -443,7 +443,7 @@ export default function Students() {
 
   async function handleBusRouteChange(studentId, busRouteId) {
     setSavingId(studentId);
-    setError('');
+    setError '';
     try {
       await client.post('/bus/assign', { studentId, busRouteId: busRouteId || null });
       loadStudents(filters);
@@ -490,7 +490,7 @@ export default function Students() {
       return;
     }
     setSavingId(deleteBlock.studentId);
-    setMergeError('');
+    setMergeError '';
     try {
       const { data } = await client.post(`/students/${deleteBlock.studentId}/merge-into`, { keepAdmissionNumber: keepNumber.trim() });
       const bits = [];
@@ -1353,7 +1353,7 @@ export default function Students() {
               <Field label="B-Form number" value={fullEditForm.bFormNumber} onChange={(v) => setFullEditForm({ ...fullEditForm, bFormNumber: v })} />
               <Field label="Religion" value={fullEditForm.religion} onChange={(v) => setFullEditForm({ ...fullEditForm, religion: v })} />
               {fullEditClassIsMatric && (
-                <Field label="FBISE FBISE FBISE Reg. No. (9th/10th)" value={fullEditForm.registrationNumber} onChange={(v) => setFullEditForm({ ...fullEditForm, registrationNumber: v })} placeholder="e.g. REG-2026-0101" />
+                <Field label="FBISE Reg. No. (9th/10th)" value={fullEditForm.registrationNumber} onChange={(v) => setFullEditForm({ ...fullEditForm, registrationNumber: v })} placeholder="e.g. FBISE-2026-0101" />
               )}
 
               <div>
