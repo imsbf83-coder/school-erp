@@ -98,6 +98,7 @@ export default function Students() {
   });
   const [showForm, setShowForm] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [showExport, setShowExport] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -443,7 +444,7 @@ export default function Students() {
 
   async function handleBusRouteChange(studentId, busRouteId) {
     setSavingId(studentId);
-    setError '';
+    setError('');
     try {
       await client.post('/bus/assign', { studentId, busRouteId: busRouteId || null });
       loadStudents(filters);
@@ -490,7 +491,7 @@ export default function Students() {
       return;
     }
     setSavingId(deleteBlock.studentId);
-    setMergeError '';
+    setMergeError('');
     try {
       const { data } = await client.post(`/students/${deleteBlock.studentId}/merge-into`, { keepAdmissionNumber: keepNumber.trim() });
       const bits = [];
