@@ -90,7 +90,6 @@ function SelectField({ label, value, onChange, options, required, placeholder })
 }
 
 function toast(message, type = 'info') {
-  // Simple toast - you can replace with your toast library
   const existing = document.querySelector('.toast-container');
   if (existing) existing.remove();
   const container = document.createElement('div');
@@ -102,7 +101,6 @@ function toast(message, type = 'info') {
 }
 
 export default function QuestionsBank() {
-  // --- State ---
   const [classes, setClasses] = useState([]);
   const [subjects, setSubjects] = useState([]);
   const [chapters, setChapters] = useState([]);
@@ -111,11 +109,10 @@ export default function QuestionsBank() {
   const [papers, setPapers] = useState([]);
   const [stats, setStats] = useState(null);
 
-  const [activeTab, setActiveTab] = useState('questions'); // questions | blueprints | papers | stats
+  const [activeTab, setActiveTab] = useState('questions');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  // Filters
   const [filters, setFilters] = useState({
     classId: '',
     subjectId: '',
@@ -128,8 +125,7 @@ export default function QuestionsBank() {
     pageSize: 20,
   });
 
-  // Modals
-  const [questionModal, setQuestionModal] = useState(null); // { mode: 'create'|'edit', question? }
+  const [questionModal, setQuestionModal] = useState(null);
   const [questionForm, setQuestionForm] = useState({
     chapterId: '',
     type: 'MCQ_SINGLE',
@@ -143,7 +139,7 @@ export default function QuestionsBank() {
     partialCredit: false,
   });
 
-  const [blueprintModal, setBlueprintModal] = useState(null); // { mode: 'create'|'edit', blueprint? }
+  const [blueprintModal, setBlueprintModal] = useState(null);
   const [blueprintForm, setBlueprintForm] = useState({
     classId: '',
     subjectId: '',
@@ -155,16 +151,15 @@ export default function QuestionsBank() {
     items: [],
   });
 
-  const [generateModal, setGenerateModal] = useState(null); // { blueprintId, blueprintName }
+  const [generateModal, setGenerateModal] = useState(null);
   const [generateForm, setGenerateForm] = useState({
     sets: ['A', 'B', 'C'],
     shuffle: true,
     seed: '',
   });
 
-  const [paperView, setPaperView] = useState(null); // paper object
+  const [paperView, setPaperView] = useState(null);
 
-  // --- Load data ---
   async function loadClasses() {
     const { data } = await client.get('/classes');
     setClasses(data);
@@ -220,7 +215,6 @@ export default function QuestionsBank() {
   useEffect(() => { if (activeTab === 'papers') loadPapers(); }, [activeTab, blueprintModal]);
   useEffect(() => { if (activeTab === 'stats') loadStats(); }, [activeTab, filters.classId, filters.subjectId]);
 
-  // --- Filter helpers ---
   function updateFilter(key, value) {
     setFilters(f => { const n = { ...f, [key]: value }; if (key !== 'page') n.page = 1; return n; });
   }
@@ -229,7 +223,6 @@ export default function QuestionsBank() {
     setFilters({ classId: '', subjectId: '', chapterId: '', type: '', difficulty: '', bloomLevel: '', search: '', page: 1, pageSize: 20 });
   }
 
-  // --- Question Modal ---
   function openQuestionModal(mode, q = null) {
     if (mode === 'create') {
       setQuestionForm({ chapterId: filters.chapterId || '', type: 'MCQ_SINGLE', text: '', content: '', answerKey: '', marks: 1, difficulty: 'MEDIUM', bloomLevel: '', tags: '', partialCredit: false });
@@ -281,7 +274,6 @@ export default function QuestionsBank() {
     }
   }
 
-  // --- Blueprint Modal ---
   function openBlueprintModal(mode, bp = null) {
     if (mode === 'create') {
       setBlueprintForm({ classId: filters.classId || '', subjectId: filters.subjectId || '', name: '', category: 'CUSTOM', totalMarks: 100, duration: 180, instructions: '', items: [] });
@@ -347,7 +339,6 @@ export default function QuestionsBank() {
     }
   }
 
-  // --- Generate Papers ---
   function openGenerateModal(bp) {
     setGenerateModal({ blueprintId: bp.id, blueprintName: bp.name });
     setGenerateForm({ sets: ['A', 'B', 'C'], shuffle: true, seed: '' });
@@ -378,7 +369,6 @@ export default function QuestionsBank() {
     setGenerateForm(f => ({ ...f, sets: f.sets.filter((_, i) => i !== idx) }));
   }
 
-  // --- Paper View ---
   function openPaperView(paper) {
     client.get(`/questions/papers/${paper.id}`).then(({ data }) => setPaperView(data));
   }
@@ -406,7 +396,6 @@ export default function QuestionsBank() {
     }
   }
 
-  // --- Render ---
   const classOptions = classes.map(c => ({ value: c.id, label: c.name }));
   const subjectOptions = subjects.map(s => ({ value: s.id, label: s.name }));
   const chapterOptions = chapters.map(c => ({ value: c.id, label: c.name }));
@@ -438,7 +427,6 @@ export default function QuestionsBank() {
         }
       />
 
-      {/* Tab Navigation */}
       <div className="mb-4 border-b border-ink/10">
         <nav className="flex gap-6" aria-label="Questions Bank tabs">
           {[
@@ -458,7 +446,6 @@ export default function QuestionsBank() {
         </nav>
       </div>
 
-      {/* Filters (shown for Questions & Blueprints tabs) */}
       {(activeTab === 'questions' || activeTab === 'blueprints') && (
         <form onSubmit={e => e.preventDefault()} className="mb-5 bg-white border border-ink/10 rounded-lg p-4">
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
@@ -519,7 +506,6 @@ export default function QuestionsBank() {
         </form>
       )}
 
-      {/* ============ QUESTIONS TAB ============ */}
       {activeTab === 'questions' && (
         <div>
           {loading ? <p className="text-slate2">Loading…</p> : (
@@ -568,7 +554,6 @@ export default function QuestionsBank() {
         </div>
       )}
 
-      {/* ============ BLUEPRINTS TAB ============ */}
       {activeTab === 'blueprints' && (
         <div>
           <div className="bg-white border border-ink/10 rounded-lg overflow-x-auto">
@@ -612,7 +597,6 @@ export default function QuestionsBank() {
         </div>
       )}
 
-      {/* ============ PAPERS TAB ============ */}
       {activeTab === 'papers' && (
         <div>
           <p className="text-sm text-slate2 mb-4">Select a blueprint from the list to view its generated papers.</p>
@@ -652,15 +636,14 @@ export default function QuestionsBank() {
                         <button onClick={() => deletePaper(p.id)} className="text-xs text-absent hover:underline">Delete</button>
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 
-      {/* ============ STATS TAB ============ */}
       {activeTab === 'stats' && stats && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
           <div className="bg-white border border-ink/10 rounded-lg p-6 text-center">
@@ -703,9 +686,6 @@ export default function QuestionsBank() {
         </div>
       )}
 
-      {/* ============ MODALS ============ */}
-
-      {/* Question Modal */}
       {questionModal && (
         <div className="fixed inset-0 bg-ink/40 flex items-center justify-center z-50 p-4 overflow-y-auto">
           <form onSubmit={submitQuestion} className="bg-white border border-ink/10 rounded-lg p-6 w-full max-w-3xl max-h-[90vh] overflow-y-auto">
@@ -747,7 +727,6 @@ export default function QuestionsBank() {
         </div>
       )}
 
-      {/* Blueprint Modal */}
       {blueprintModal && (
         <div className="fixed inset-0 bg-ink/40 flex items-center justify-center z-50 p-4 overflow-y-auto">
           <form onSubmit={submitBlueprint} className="bg-white border border-ink/10 rounded-lg p-6 w-full max-w-3xl max-h-[90vh] overflow-y-auto">
@@ -791,7 +770,6 @@ export default function QuestionsBank() {
         </div>
       )}
 
-      {/* Generate Papers Modal */}
       {generateModal && (
         <div className="fixed inset-0 bg-ink/40 flex items-center justify-center z-50 p-4">
           <form onSubmit={submitGenerate} className="bg-white border border-ink/10 rounded-lg p-6 w-full max-w-md">
@@ -827,7 +805,6 @@ export default function QuestionsBank() {
         </div>
       )}
 
-      {/* Paper View Modal */}
       {paperView && (
         <div className="fixed inset-0 bg-ink/40 flex items-center justify-center z-50 p-4 overflow-y-auto">
           <div className="bg-white border border-ink/10 rounded-lg p-6 w-full max-w-4xl max-h-[90vh] overflow-y-auto">
