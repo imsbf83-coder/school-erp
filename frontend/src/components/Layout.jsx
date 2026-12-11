@@ -20,6 +20,7 @@ const modules = [
   { to: '/students', label: 'Students', accent: '#2F7D5A', moduleKey: null },
   { to: '/attendance', label: 'Attendance', accent: '#B4903D', moduleKey: null },
   { to: '/exams', label: 'Examinations', accent: '#7A4FB5', moduleKey: 'EXAMS', teacherAlwaysSees: true },
+  { to: '/question-bank', label: 'Question Bank', accent: '#8A4F7D', moduleKey: 'QUESTION_BANK', teacherAlwaysSees: true },
   { to: '/admissions', label: 'Admission / Withdrawal', accent: '#B23A48', moduleKey: 'ADMISSIONS' },
   { to: '/staff', label: 'Staff', accent: '#2E6E8E', moduleKey: 'STAFF' },
   { to: '/bus-fees', label: 'Bus Fee Collection', accent: '#C0632E', moduleKey: 'BUS' },
