@@ -326,8 +326,11 @@ router.post('/', createStudentValidation, async (req, res, next) => {
 });
 
 // ---------- POST /students/import ----------
-// Bulk-creates new students from CSV rows. Each row is independent — one
-// bad row is reported and skipped rather than failing the whole import.
+// Bulk upserts students from CSV rows: a row whose admission number is
+// already on file UPDATES that student (so re-importing the register
+// refreshes data instead of failing); any other row CREATES a new one.
+// Each row is independent — one bad row is reported and skipped rather
+// than failing the whole import.
 // Body: { rows: [{ admissionNumber, firstName, lastName, gender,
 //   guardianName, guardianPhone, dateOfBirth, className, section,
 //   bFormNumber, fatherCnic, religion, address, studentGroup, orphanStatus }] }
@@ -343,7 +346,7 @@ router.post(
       }
 
       const { rows } = req.body;
-      const results = { created: 0, failed: 0, errors: [] };
+      const results = { created: 0, updated: 0, failed: 0, errors: [] };
 
       for (let i = 0; i < rows.length; i++) {
         const r = rows[i];
@@ -352,25 +355,22 @@ router.post(
           if (!r.firstName || !r.lastName || !r.guardianName || !r.className) {
             throw new Error('Missing a required field (Student Name, Father Name, Class)');
           }
-          // Gender is optional in the CSV — defaults to Male when left
-          // blank, matching the "Add student" form's own default.
-          const gender = r.gender ? String(r.gender).trim().toUpperCase() : 'MALE';
-          if (!['MALE', 'FEMALE', 'OTHER'].includes(gender)) {
-            throw new Error('Gender must be Male, Female, or Other (or left blank for Male)');
+          // Gender is optional in the CSV. On a NEW student it defaults to
+          // Male (matching the "Add student" form); on an EXISTING student a
+          // blank cell must leave the saved gender alone, otherwise every
+          // re-import would overwrite real data with "Male".
+          const gender = r.gender ? String(r.gender).trim().toUpperCase() : '';
+          if (gender && !['MALE', 'FEMALE', 'OTHER'].includes(gender)) {
+            throw new Error('Gender must be Male, Female, or Other (or left blank)');
           }
 
           const cls = await prisma.class.findUnique({ where: { name: r.className } });
           if (!cls) throw new Error(`Class "${r.className}" does not exist — create it first`);
 
-          let admissionNumber = r.admissionNumber ? String(r.admissionNumber).trim() : '';
-          if (admissionNumber) {
-            const existing = await prisma.student.findUnique({ where: { admissionNumber } });
-            if (existing) throw new Error(`Admission number ${admissionNumber} already exists`);
-          } else {
-            admissionNumber = `STU-${Date.now()}-${i}`;
-          }
+          const admissionNumber = r.admissionNumber ? String(r.admissionNumber).trim() : '';
+          const existing = admissionNumber ? await prisma.student.findUnique({ where: { admissionNumber } }) : null;
 
-          let dateOfBirth;
+          let dateOfBirth = null;
           if (r.dateOfBirth) {
             dateOfBirth = new Date(r.dateOfBirth);
             if (Number.isNaN(dateOfBirth.getTime())) {
@@ -388,28 +388,54 @@ router.post(
             throw new Error('Orphan Status must be None, Single, or Double');
           }
 
-          await prisma.student.create({
-            data: {
-              admissionNumber,
+          if (existing) {
+            // Upsert: only non-blank cells are written, so a blank spot in
+            // the CSV can never erase data that's already on the student's
+            // file (blank gender / group / orphan status are skipped; a
+            // written "None" still correctly records "not an orphan").
+            const update = {
               firstName: r.firstName.trim(),
               lastName: r.lastName.trim(),
-              gender,
-              classId: cls.id,
-              section: r.section || null,
               guardianName: r.guardianName.trim(),
-              guardianPhone: r.guardianPhone || null,
-              dateOfBirth,
-              bFormNumber: r.bFormNumber || null,
-              fatherCnic: r.fatherCnic || null,
-              religion: r.religion || null,
-              registrationNumber: r.registrationNumber || null,
-              address: r.address || null,
-              studentGroup: studentGroupRaw || null,
-              orphanStatus: orphanStatusRaw,
-            },
-          });
+              classId: cls.id,
+            };
+            if (gender) update.gender = gender;
+            if (r.guardianPhone) update.guardianPhone = String(r.guardianPhone).trim();
+            if (dateOfBirth) update.dateOfBirth = dateOfBirth;
+            if (r.section) update.section = String(r.section).trim();
+            if (r.bFormNumber) update.bFormNumber = String(r.bFormNumber).trim();
+            if (r.fatherCnic) update.fatherCnic = String(r.fatherCnic).trim();
+            if (r.religion) update.religion = String(r.religion).trim();
+            if (r.registrationNumber) update.registrationNumber = String(r.registrationNumber).trim();
+            if (r.address) update.address = String(r.address).trim();
+            if (studentGroupRaw) update.studentGroup = studentGroupRaw;
+            if (String(r.orphanStatus || '').trim()) update.orphanStatus = orphanStatusRaw;
 
-          results.created++;
+            await prisma.student.update({ where: { id: existing.id }, data: update });
+            results.updated++;
+          } else {
+            await prisma.student.create({
+              data: {
+                admissionNumber: admissionNumber || `STU-${Date.now()}-${i}`,
+                firstName: r.firstName.trim(),
+                lastName: r.lastName.trim(),
+                gender: gender || 'MALE',
+                classId: cls.id,
+                section: r.section || null,
+                guardianName: r.guardianName.trim(),
+                guardianPhone: r.guardianPhone || null,
+                dateOfBirth,
+                bFormNumber: r.bFormNumber || null,
+                fatherCnic: r.fatherCnic || null,
+                religion: r.religion || null,
+                registrationNumber: r.registrationNumber || null,
+                address: r.address || null,
+                studentGroup: studentGroupRaw || null,
+                orphanStatus: orphanStatusRaw,
+              },
+            });
+            results.created++;
+          }
         } catch (err) {
           results.failed++;
           results.errors.push({ row: rowNum, admissionNumber: r.admissionNumber || '(auto)', message: err.message });
