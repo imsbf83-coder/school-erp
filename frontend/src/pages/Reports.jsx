@@ -53,7 +53,9 @@ export default function Reports() {
           .print-area .overflow-x-auto::-webkit-scrollbar,
           .print-area .sec-list-scroll::-webkit-scrollbar { display: none; }
           .print-area .sec-table { width: 100% !important; min-width: 0 !important; table-layout: fixed !important; font-size: 10px !important; }
-          .print-area .sec-table th, .print-area .sec-table td { padding: 3px 5px !important; font-size: 10px !important; white-space: normal !important; word-break: break-word !important; min-width: 0 !important; max-width: none !important; }
+          .print-area .sec-table th, .print-area .sec-table td { padding: 2px 4px !important; font-size: 9px !important; white-space: normal !important; word-break: break-word !important; min-width: 0 !important; max-width: none !important; }
+          .print-area .sec-table th, .print-area .sec-table td { overflow: hidden; }
+          .print-area .sec-table .p-nowrap, .print-area .sec-table .p-nowrap * { white-space: nowrap !important; }
           .print-area .sec-slide { display: none !important; }
         }
         .sec-list-scroll { scrollbar-width: thin; scrollbar-color: #9ca3af #e5e7eb; }
@@ -133,6 +135,10 @@ const SECTION_LIST_COLUMNS = [
   { key: 'orphan',   label: 'Orphan Status',  group: 'Status',   off: true },
   { key: 'address',  label: 'Address',        group: 'Personal', off: true },
 ];
+// Print: fixed percentage widths so short columns stay narrow and the whole
+// sheet fits on one landscape A4 per class instead of spilling across pages.
+const PRINT_W = { class: 'w-[9%]', sr: 'w-[6%]', admNo: 'w-[8%]', bForm: 'w-[10%]', cnic: 'w-[10%]', dob: 'w-[8%]', contact: 'w-[10%]', religion: 'w-[8%]', group: 'w-[6%]', orphan: 'w-[8%]' };
+const P_NOWRAP = ['class', 'sr', 'admNo', 'bForm', 'cnic', 'dob', 'contact', 'religion', 'group', 'orphan'];
 const SECTION_COLS_KEY = 'report.sectionList.columns.v1';
 function defaultSectionCols() {
   return SECTION_LIST_COLUMNS.reduce((a, c) => { if (!c.locked) a[c.key] = !c.off; return a; }, {});
@@ -341,7 +347,7 @@ function SectionListReport({ classes }) {
           <thead>
             <tr className="border-b border-ink/10 text-left">
               {cols.map((c) => (
-                <th key={c.key} className={`px-2 py-2 text-xs ${c.key === 'sr' ? 'w-10 text-center' : ''} ${c.key === 'address' ? 'min-w-[280px] max-w-[340px]' : ''} ${['name','father'].includes(c.key) ? 'min-w-[110px]' : ''} ${['bForm','cnic'].includes(c.key) ? 'min-w-[80px]' : ''} ${c.key === 'contact' ? 'min-w-[70px]' : ''}`}>{c.label}</th>
+                <th key={c.key} className={`px-2 py-2 text-xs ${c.key === 'sr' ? 'w-10 text-center' : ''} ${c.key === 'address' ? 'min-w-[280px] max-w-[340px]' : ''} ${['name','father'].includes(c.key) ? 'min-w-[110px]' : ''} ${['bForm','cnic'].includes(c.key) ? 'min-w-[80px]' : ''} ${c.key === 'contact' ? 'min-w-[70px]' : ''} ${PRINT_W[c.key] || ''} ${P_NOWRAP.includes(c.key) ? 'p-nowrap' : ''}`}>{c.label}</th>
               ))}
             </tr>
           </thead>
@@ -354,7 +360,7 @@ function SectionListReport({ classes }) {
               students.map((s, idx) => (
                 <tr key={s.id} className="border-b border-ink/5 last:border-0">
                   {cols.map((c) => (
-                    <td key={c.key} className={`px-2 py-2 text-sm ${c.key === 'sr' ? 'font-mono text-xs text-center' : ''} ${c.key === 'admNo' ? 'font-mono text-xs' : ''} ${c.key === 'dob' ? 'whitespace-nowrap text-xs' : ''} ${['address','name','father','bForm','cnic','contact'].includes(c.key) ? 'whitespace-normal align-top' : 'text-slate2 text-xs'} ${c.key === 'address' ? 'min-w-[280px] max-w-[340px] text-sm' : ''} ${['name','father'].includes(c.key) ? 'min-w-[110px]' : ''} ${['bForm','cnic'].includes(c.key) ? 'font-mono min-w-[80px]' : ''} ${c.key === 'contact' ? 'font-mono min-w-[70px]' : ''}`}>{rowValue(s, c.key, idx)}</td>
+                    <td key={c.key} className={`px-2 py-2 text-sm ${c.key === 'sr' ? 'font-mono text-xs text-center' : ''} ${c.key === 'admNo' ? 'font-mono text-xs' : ''} ${c.key === 'dob' ? 'whitespace-nowrap text-xs' : ''} ${['address','name','father','bForm','cnic','contact'].includes(c.key) ? 'whitespace-normal align-top' : 'text-slate2 text-xs'} ${c.key === 'address' ? 'min-w-[280px] max-w-[340px] text-sm' : ''} ${['name','father'].includes(c.key) ? 'min-w-[110px]' : ''} ${['bForm','cnic'].includes(c.key) ? 'font-mono min-w-[80px]' : ''} ${c.key === 'contact' ? 'font-mono min-w-[70px]' : ''} ${PRINT_W[c.key] || ''} ${P_NOWRAP.includes(c.key) ? 'p-nowrap' : ''}`}>{rowValue(s, c.key, idx)}</td>
                   ))}
                 </tr>
               ))
