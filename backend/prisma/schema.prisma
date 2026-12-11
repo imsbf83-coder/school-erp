@@ -206,7 +206,8 @@ model Class {
   timetableArrangements TimetableArrangement[]
 
   // Questions Bank
-  subjects Subject[]
+subjects Subject[]
+blueprints Blueprint[]
 }
 
 // ---------- HOLIDAYS ----------
