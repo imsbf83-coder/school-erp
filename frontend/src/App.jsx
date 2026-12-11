@@ -27,6 +27,9 @@ export default function App() {
       {/* Matches backend/src/routes/exams.js: ADMIN and TEACHER always pass;
           anyone else needs the EXAMS module (e.g. an Exam Incharge account). */}
       <Route path="/exams" element={<ProtectedRoute roles={['ADMIN', 'TEACHER']} moduleKey="EXAMS"><Exams /></ProtectedRoute>} />
+      {/* Question Bank: ADMIN and TEACHER always pass; anyone else needs the
+          QUESTION_BANK module. Matches backend/src/routes/questions.js. */}
+      <Route path="/question-bank" element={<ProtectedRoute roles={['ADMIN', 'TEACHER']} moduleKey="QUESTION_BANK"><QuestionsBank /></ProtectedRoute>} />
       {/* Matches backend/src/routes/admissions.js: ADMIN always passes;
           everyone else — including TEACHER — needs the ADMISSIONS module. */}
       <Route path="/admissions" element={<ProtectedRoute roles={['ADMIN']} moduleKey="ADMISSIONS"><Admissions /></ProtectedRoute>} />
@@ -42,8 +45,6 @@ export default function App() {
       {/* Institute Data: ADMIN, or anyone granted the INSTITUTE_DATA module. */}
       <Route path="/institute" element={<ProtectedRoute roles={['ADMIN']} moduleKey="INSTITUTE_DATA"><Institute /></ProtectedRoute>} />
       <Route path="/reports" element={<ProtectedRoute><Reports /></ProtectedRoute>} />
-      {/* Questions Bank: ADMIN and TEACHER (exam-related); uses EXAMS module permission */}
-      <Route path="/questions-bank" element={<ProtectedRoute roles={['ADMIN', 'TEACHER']} moduleKey="EXAMS"><QuestionsBank /></ProtectedRoute>} />
     </Routes>
   );
 }
