@@ -90,6 +90,13 @@ export default function Reports() {
 
 // Shared toolbar with Print + CSV export, used by every report below.
 // Moved to components/reportKit.jsx so the exam reports can use them too.
+// Shared helpers for the report tables below.
+// "2026-11-27T00:00:00.000Z" -> "27-11-2026" (read straight off the string,
+// no timezone shift — same trick Students.jsx uses for its dates).
+const fmtDay = (iso) => (iso ? `${String(iso).slice(8, 10)}-${String(iso).slice(5, 7)}-${String(iso).slice(0, 4)}` : '');
+const groupLabel = (g) => (g === 'COMPUTER' ? 'Computer' : g === 'BIOLOGY' ? 'Biology' : '');
+const orphanLabel = (s) => (s === 'SINGLE' ? 'Single' : s === 'DOUBLE' ? 'Double' : '');
+
 // ---- 1. Class / Section List — a printable roll for one or more classes ----
 function SectionListReport({ classes }) {
   const [classIds, setClassIds] = useState([]);
@@ -137,22 +144,32 @@ function SectionListReport({ classes }) {
     exportRowsToCSV(
       `class-list-${title.replace(/[,\s]+/g, '-') || 'class'}${section ? `-${section}` : ''}.csv`,
       [
-        { key: 'rollNumber', label: 'Roll No.' },
-        { key: 'admissionNumber', label: 'Admission No.' },
-        { key: 'name', label: 'Name' },
-        { key: 'fatherName', label: 'Father Name' },
-        { key: 'contactNo', label: 'Contact No.' },
         { key: 'className', label: 'Class' },
-        { key: 'section', label: 'Section' },
+        { key: 'rollNumber', label: 'S.R. #' },
+        { key: 'admissionNumber', label: 'Admission No.' },
+        { key: 'name', label: 'Student Name' },
+        { key: 'fatherName', label: 'Father Name' },
+        { key: 'bFormNumber', label: 'B-Form No.' },
+        { key: 'fatherCnic', label: 'Father CNIC' },
+        { key: 'dateOfBirth', label: 'Date of Birth' },
+        { key: 'contactNo', label: 'Contact No.' },
+        { key: 'religion', label: 'Religion' },
+        { key: 'studentGroup', label: 'Group' },
+        { key: 'orphanStatus', label: 'Orphan Status' },
       ],
       students.map((s) => ({
+        className: s.class?.name || '',
         rollNumber: s.rollNumber || '',
         admissionNumber: s.admissionNumber,
         name: `${s.firstName} ${s.lastName}`,
-        fatherName: s.guardianName,
+        fatherName: s.guardianName || '',
+        bFormNumber: s.bFormNumber || '',
+        fatherCnic: s.fatherCnic || '',
+        dateOfBirth: s.dateOfBirth ? fmtDay(s.dateOfBirth) : '',
         contactNo: s.guardianPhone || '',
-        className: s.class?.name || '',
-        section: s.section || '',
+        religion: s.religion || '',
+        studentGroup: groupLabel(s.studentGroup),
+        orphanStatus: orphanLabel(s.orphanStatus),
       }))
     );
   }
@@ -184,30 +201,40 @@ function SectionListReport({ classes }) {
         <table className="register-table w-full text-sm">
           <thead>
             <tr className="border-b border-ink/10 text-left">
-              <th className="px-4 py-3">Roll No.</th>
+              <th className="px-4 py-3">Class</th>
+              <th className="px-4 py-3">S.R. #</th>
               <th className="px-4 py-3">Admission No.</th>
-              <th className="px-4 py-3">Name</th>
+              <th className="px-4 py-3">Student Name</th>
               <th className="px-4 py-3">Father Name</th>
+              <th className="px-4 py-3">B-Form No.</th>
+              <th className="px-4 py-3">Father CNIC</th>
+              <th className="px-4 py-3">Date of Birth</th>
               <th className="px-4 py-3">Contact No.</th>
-              {selectedClasses.length > 1 && <th className="px-4 py-3">Class</th>}
-              {!section && sectionOptions.length > 0 && <th className="px-4 py-3">Section</th>}
+              <th className="px-4 py-3">Religion</th>
+              <th className="px-4 py-3">Group</th>
+              <th className="px-4 py-3">Orphan Status</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td className="px-4 py-6 text-slate2" colSpan={7}>Loading…</td></tr>
+              <tr><td className="px-4 py-6 text-slate2" colSpan={12}>Loading…</td></tr>
             ) : students.length === 0 ? (
-              <tr><td className="px-4 py-6 text-slate2" colSpan={7}>No students in the selected class(es).</td></tr>
+              <tr><td className="px-4 py-6 text-slate2" colSpan={12}>No students in the selected class(es).</td></tr>
             ) : (
               students.map((s) => (
                 <tr key={s.id} className="border-b border-ink/5 last:border-0">
+                  <td className="px-4 py-3 text-slate2">{s.class?.name || '—'}</td>
                   <td className="px-4 py-3 font-mono text-xs">{s.rollNumber || '—'}</td>
                   <td className="px-4 py-3 font-mono text-xs">{s.admissionNumber}</td>
                   <td className="px-4 py-3">{s.firstName} {s.lastName}</td>
-                  <td className="px-4 py-3 text-slate2">{s.guardianName}</td>
+                  <td className="px-4 py-3 text-slate2">{s.guardianName || '—'}</td>
+                  <td className="px-4 py-3 text-slate2">{s.bFormNumber || '—'}</td>
+                  <td className="px-4 py-3 font-mono text-xs text-slate2">{s.fatherCnic || '—'}</td>
+                  <td className="px-4 py-3 text-slate2 whitespace-nowrap">{s.dateOfBirth ? fmtDay(s.dateOfBirth) : '—'}</td>
                   <td className="px-4 py-3 text-slate2">{s.guardianPhone || '—'}</td>
-                  {selectedClasses.length > 1 && <td className="px-4 py-3 text-slate2">{s.class?.name || '—'}</td>}
-                  {!section && sectionOptions.length > 0 && <td className="px-4 py-3 text-slate2">{s.section || '—'}</td>}
+                  <td className="px-4 py-3 text-slate2">{s.religion || '—'}</td>
+                  <td className="px-4 py-3 text-slate2">{groupLabel(s.studentGroup) || '—'}</td>
+                  <td className="px-4 py-3 text-slate2">{orphanLabel(s.orphanStatus) || '—'}</td>
                 </tr>
               ))
             )}
