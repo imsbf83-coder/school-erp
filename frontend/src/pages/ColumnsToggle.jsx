@@ -65,7 +65,8 @@ export function PrintStyles() {
         }
         .report-table {
           width: 100% !important;
-          table-layout: auto !important;
+          min-width: 0 !important;
+          table-layout: fixed !important;
           font-size: 10px !important;
         }
         .report-table th, .report-table td {
@@ -150,6 +151,32 @@ export function ColumnsToggle({ visible: visibleProp, onChange }) {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/* ALL-IN-ONE: button + table + scrollbar + print in one component.
+   Replace your <ColumnsToggle/>, <table> and <PrintStyles/> with:
+
+   <ClassSectionReport students={students} />
+
+   Optional: pass onPrintClick={handlePrint} to also render a Print button. */
+export function ClassSectionReport({ students = [], onPrintClick }) {
+  const [visible, setVisible] = useColumnVisibility();
+  const cols = visibleColumns(visible);
+  return (
+    <div>
+      <PrintStyles />
+      <div className="no-print" style={{ display:"flex", justifyContent:"flex-end", gap:8, marginBottom:10 }}>
+        <ColumnsToggle visible={visible} onChange={setVisible} />
+        {onPrintClick && (
+          <button type="button" onClick={onPrintClick}
+            style={{ border:"1px solid #d4d4d4", borderRadius:"0.625rem", background:"#fff", fontSize:14, padding:"7px 16px", cursor:"pointer" }}>
+            Print
+          </button>
+        )}
+      </div>
+      <ScrollableReportTable cols={cols} students={students} />
     </div>
   );
 }
