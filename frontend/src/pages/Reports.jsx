@@ -145,6 +145,7 @@ function SectionListReport({ classes }) {
       `class-list-${title.replace(/[,\s]+/g, '-') || 'class'}${section ? `-${section}` : ''}.csv`,
       [
         { key: 'className', label: 'Class' },
+        { key: 'section', label: 'Section' },
         { key: 'rollNumber', label: 'S.R. #' },
         { key: 'admissionNumber', label: 'Admission No.' },
         { key: 'name', label: 'Student Name' },
@@ -156,9 +157,11 @@ function SectionListReport({ classes }) {
         { key: 'religion', label: 'Religion' },
         { key: 'studentGroup', label: 'Group' },
         { key: 'orphanStatus', label: 'Orphan Status' },
+        { key: 'address', label: 'Address' },
       ],
       students.map((s) => ({
         className: s.class?.name || '',
+        section: s.section || '',
         rollNumber: s.rollNumber || '',
         admissionNumber: s.admissionNumber,
         name: `${s.firstName} ${s.lastName}`,
@@ -170,6 +173,7 @@ function SectionListReport({ classes }) {
         religion: s.religion || '',
         studentGroup: groupLabel(s.studentGroup),
         orphanStatus: orphanLabel(s.orphanStatus),
+        address: s.address || '',
       }))
     );
   }
@@ -202,8 +206,8 @@ function SectionListReport({ classes }) {
           <thead>
             <tr className="border-b border-ink/10 text-left">
               <th className="px-4 py-3">Class</th>
-              <th className="px-4 py-3">S.R. #</th>
-              <th className="px-4 py-3">Admission No.</th>
+              <th className="px-2 py-3 w-12">S.R. #</th>
+              <th className="px-4 py-3 w-28">Admission No.</th>
               <th className="px-4 py-3">Student Name</th>
               <th className="px-4 py-3">Father Name</th>
               <th className="px-4 py-3">B-Form No.</th>
@@ -213,19 +217,23 @@ function SectionListReport({ classes }) {
               <th className="px-4 py-3">Religion</th>
               <th className="px-4 py-3">Group</th>
               <th className="px-4 py-3">Orphan Status</th>
+              <th className="px-4 py-3">Address</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td className="px-4 py-6 text-slate2" colSpan={12}>Loading…</td></tr>
+              <tr><td className="px-4 py-6 text-slate2" colSpan={13}>Loading…</td></tr>
             ) : students.length === 0 ? (
-              <tr><td className="px-4 py-6 text-slate2" colSpan={12}>No students in the selected class(es).</td></tr>
+              <tr><td className="px-4 py-6 text-slate2" colSpan={13}>No students in the selected class(es).</td></tr>
             ) : (
               students.map((s) => (
                 <tr key={s.id} className="border-b border-ink/5 last:border-0">
-                  <td className="px-4 py-3 text-slate2">{s.class?.name || '—'}</td>
-                  <td className="px-4 py-3 font-mono text-xs">{s.rollNumber || '—'}</td>
-                  <td className="px-4 py-3 font-mono text-xs">{s.admissionNumber}</td>
+                  <td className="px-4 py-3">
+                    <span>{s.class?.name || '—'}</span>
+                    {s.section && <span className="block text-xs text-slate2">Section {s.section}</span>}
+                  </td>
+                  <td className="px-2 py-3 font-mono text-xs text-center">{s.rollNumber || '—'}</td>
+                  <td className="px-4 py-3 font-mono text-xs whitespace-nowrap">{s.admissionNumber}</td>
                   <td className="px-4 py-3">{s.firstName} {s.lastName}</td>
                   <td className="px-4 py-3 text-slate2">{s.guardianName || '—'}</td>
                   <td className="px-4 py-3 text-slate2">{s.bFormNumber || '—'}</td>
@@ -235,6 +243,7 @@ function SectionListReport({ classes }) {
                   <td className="px-4 py-3 text-slate2">{s.religion || '—'}</td>
                   <td className="px-4 py-3 text-slate2">{groupLabel(s.studentGroup) || '—'}</td>
                   <td className="px-4 py-3 text-slate2">{orphanLabel(s.orphanStatus) || '—'}</td>
+                  <td className="px-4 py-3 text-slate2">{s.address || '—'}</td>
                 </tr>
               ))
             )}
