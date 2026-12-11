@@ -112,6 +112,31 @@ const plainNum = (v) => {
   return s;
 };
 
+// Splits a 13-digit number into "first 5 / rest" for display on two lines
+// (CNICs like 35201-1234567-8, B-Form numbers) so those columns stay
+// narrow. Numbers that are not 13 digits are returned as a single line.
+const idLine = (v) => {
+  const s = plainNum(v);
+  if (s.length === 13) return [s.slice(0, 5), s.slice(5)];
+  return [s];
+};
+
+// Renders a 13-digit ID (B-Form, CNIC) on two lines — first 5 digits on top,
+// the rest below — so those columns can stay narrow. Anything that isn't 13
+// digits shows on a single line.
+function IdCell({ value, fallback = '—' }) {
+  const parts = idLine(value);
+  if (parts.length === 2) {
+    return (
+      <div className="leading-tight">
+        <span className="block">{parts[0]}</span>
+        <span className="block">{parts[1]}</span>
+      </div>
+    );
+  }
+  return parts[0] || fallback;
+}
+
 // ---- 1. Class / Section List — a printable roll for one or more classes ----
 function SectionListReport({ classes }) {
   const [classIds, setClassIds] = useState([]);
@@ -160,8 +185,8 @@ function SectionListReport({ classes }) {
       `class-list-${title.replace(/[,\s]+/g, '-') || 'class'}${section ? `-${section}` : ''}.csv`,
       [
         { key: 'className', label: 'Class' },
-        { key: 'section', label: 'Section' },
-        { key: 'rollNumber', label: 'S.R. #' },
+        { key: 'srNo', label: 'Sr.' },
+        { key: 'rollNumber', label: 'Roll No.' },
         { key: 'admissionNumber', label: 'Admission No.' },
         { key: 'name', label: 'Student Name' },
         { key: 'fatherName', label: 'Father Name' },
@@ -174,9 +199,9 @@ function SectionListReport({ classes }) {
         { key: 'orphanStatus', label: 'Orphan Status' },
         { key: 'address', label: 'Address' },
       ],
-      students.map((s) => ({
-        className: s.class?.name || '',
-        section: s.section || '',
+      students.map((s, i) => ({
+        className: `${s.class?.name || ''}${s.section || ''}`,
+        srNo: i + 1,
         rollNumber: s.rollNumber || '',
         admissionNumber: s.admissionNumber,
         name: `${s.firstName} ${s.lastName}`,
@@ -220,45 +245,44 @@ function SectionListReport({ classes }) {
         <table className="register-table w-full text-sm">
           <thead>
             <tr className="border-b border-ink/10 text-left">
-              <th className="px-4 py-3">Class</th>
-              <th className="px-2 py-3 w-12">S.R. #</th>
-              <th className="px-4 py-3 w-28">Admission No.</th>
-              <th className="px-4 py-3">Student Name</th>
-              <th className="px-4 py-3">Father Name</th>
-              <th className="px-4 py-3">B-Form No.</th>
-              <th className="px-4 py-3">Father CNIC</th>
-              <th className="px-4 py-3">Date of Birth</th>
-              <th className="px-4 py-3">Contact No.</th>
-              <th className="px-4 py-3">Religion</th>
-              <th className="px-4 py-3">Group</th>
-              <th className="px-4 py-3">Orphan Status</th>
-              <th className="px-4 py-3">Address</th>
+              <th className="px-3 py-3">Class</th>
+              <th className="px-3 py-3 w-10 text-center">Sr.</th>
+              <th className="px-3 py-3">Roll No.</th>
+              <th className="px-3 py-3">Admission No.</th>
+              <th className="px-3 py-3">Student Name</th>
+              <th className="px-3 py-3">Father Name</th>
+              <th className="px-3 py-3 w-24">B-Form No.</th>
+              <th className="px-3 py-3 w-24">Father CNIC</th>
+              <th className="px-3 py-3">Date of Birth</th>
+              <th className="px-3 py-3">Contact No.</th>
+              <th className="px-3 py-3">Religion</th>
+              <th className="px-3 py-3">Group</th>
+              <th className="px-3 py-3">Orphan Status</th>
+              <th className="px-3 py-3">Address</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td className="px-4 py-6 text-slate2" colSpan={13}>Loading…</td></tr>
+              <tr><td className="px-3 py-6 text-slate2" colSpan={14}>Loading…</td></tr>
             ) : students.length === 0 ? (
-              <tr><td className="px-4 py-6 text-slate2" colSpan={13}>No students in the selected class(es).</td></tr>
+              <tr><td className="px-3 py-6 text-slate2" colSpan={14}>No students in the selected class(es).</td></tr>
             ) : (
-              students.map((s) => (
+              students.map((s, i) => (
                 <tr key={s.id} className="border-b border-ink/5 last:border-0">
-                  <td className="px-4 py-3">
-                    <span>{s.class?.name || '—'}</span>
-                    {s.section && <span className="block text-xs text-slate2">Section {s.section}</span>}
-                  </td>
-                  <td className="px-2 py-3 font-mono text-xs text-center">{s.rollNumber || '—'}</td>
-                  <td className="px-4 py-3 font-mono text-xs whitespace-nowrap">{s.admissionNumber}</td>
-                  <td className="px-4 py-3">{s.firstName} {s.lastName}</td>
-                  <td className="px-4 py-3 text-slate2">{s.guardianName || '—'}</td>
-                  <td className="px-4 py-3 text-slate2">{plainNum(s.bFormNumber) || '—'}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-slate2">{plainNum(s.fatherCnic) || '—'}</td>
-                  <td className="px-4 py-3 text-slate2 whitespace-nowrap">{s.dateOfBirth ? fmtDay(s.dateOfBirth) : '—'}</td>
-                  <td className="px-4 py-3 text-slate2 whitespace-nowrap">{plainNum(s.guardianPhone) || '—'}</td>
-                  <td className="px-4 py-3 text-slate2">{s.religion || '—'}</td>
-                  <td className="px-4 py-3 text-slate2">{groupLabel(s.studentGroup) || '—'}</td>
-                  <td className="px-4 py-3 text-slate2">{orphanLabel(s.orphanStatus) || '—'}</td>
-                  <td className="px-4 py-3 text-slate2">{s.address || '—'}</td>
+                  <td className="px-3 py-3">{s.class?.name || '—'}{s.section || ''}</td>
+                  <td className="px-3 py-3 text-center">{i + 1}</td>
+                  <td className="px-3 py-3">{s.rollNumber || '—'}</td>
+                  <td className="px-3 py-3">{s.admissionNumber}</td>
+                  <td className="px-3 py-3">{s.firstName} {s.lastName}</td>
+                  <td className="px-3 py-3 text-slate2">{s.guardianName || '—'}</td>
+                  <td className="px-3 py-3 text-slate2"><IdCell value={s.bFormNumber} /></td>
+                  <td className="px-3 py-3 text-slate2"><IdCell value={s.fatherCnic} /></td>
+                  <td className="px-3 py-3 text-slate2">{s.dateOfBirth ? fmtDay(s.dateOfBirth) : '—'}</td>
+                  <td className="px-3 py-3 text-slate2">{plainNum(s.guardianPhone) || '—'}</td>
+                  <td className="px-3 py-3 text-slate2">{s.religion || '—'}</td>
+                  <td className="px-3 py-3 text-slate2">{groupLabel(s.studentGroup) || '—'}</td>
+                  <td className="px-3 py-3 text-slate2">{orphanLabel(s.orphanStatus) || '—'}</td>
+                  <td className="px-3 py-3 text-slate2">{s.address || '—'}</td>
                 </tr>
               ))
             )}
