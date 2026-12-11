@@ -145,6 +145,12 @@ model Student {
   class      Class   @relation(fields: [classId], references: [id])
   section    String?
   rollNumber String?
+  // Board registration number (FBISE Reg. No.), typically 9th/10th.
+  // Created by `npx prisma db push` in the backend's Render build command —
+  // adding this line to the schema does NOT change the live database by
+  // itself; without that build step the column would still be missing and
+  // every write of registrationNumber would 500 with "Unknown argument".
+  registrationNumber String?
 
   // REGULAR = currently enrolled, appears in class lists.
   // STRUCK_OFF / SLC / PASSOUT = exit statuses, each with its own report;
@@ -206,8 +212,8 @@ model Class {
   timetableArrangements TimetableArrangement[]
 
   // Questions Bank
-subjects Subject[]
-blueprints Blueprint[]
+  subjects Subject[]
+  blueprints Blueprint[]
 }
 
 // ---------- HOLIDAYS ----------
