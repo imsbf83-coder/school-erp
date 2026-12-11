@@ -17,6 +17,7 @@ const MODULES = {
   HOLIDAYS: 'HOLIDAYS',
   TIMETABLE: 'TIMETABLE',
   INSTITUTE_DATA: 'INSTITUTE_DATA',
+  QUESTION_BANK: 'QUESTION_BANK',
 };
 
 // Suggested starting permission sets for the two named "incharge" roles,
