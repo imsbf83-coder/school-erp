@@ -891,7 +891,7 @@ export default function Students() {
       {bulkMessage && <p className="text-present text-sm mb-4">{bulkMessage}</p>}
 
       <div className="bg-white border border-ink/10 rounded-lg overflow-x-auto">
-        <table className="register-table w-full text-sm min-w-[1360px]">
+        <table className="register-table w-full text-sm min-w-[1440px]">
           <thead>
             <tr className="border-b border-ink/10 text-left">
               <th className="px-4 py-3">
@@ -908,6 +908,7 @@ export default function Students() {
               <th className="px-4 py-3">Group</th>
               <th className="px-4 py-3">FBISE Reg. No.</th>
               <th className="px-4 py-3">Father Name</th>
+              <th className="px-4 py-3">Father CNIC</th>
               <th className="px-4 py-3">Religion</th>
               <th className="px-4 py-3">Orphan</th>
               <th className="px-4 py-3">Bus Route</th>
@@ -918,9 +919,9 @@ export default function Students() {
           </thead>
           <tbody>
             {loading ? (
-              <tr><td className="px-4 py-6 text-slate2" colSpan={14}>Loading…</td></tr>
+              <tr><td className="px-4 py-6 text-slate2" colSpan={15}>Loading…</td></tr>
             ) : students.length === 0 ? (
-              <tr><td className="px-4 py-6 text-slate2" colSpan={14}>No students found.</td></tr>
+              <tr><td className="px-4 py-6 text-slate2" colSpan={15}>No students found.</td></tr>
             ) : (
               students.map((s, idx) => (
                 <tr key={s.id} className="border-b border-ink/5 last:border-0">
@@ -950,6 +951,7 @@ export default function Students() {
                     {isMatricClass(s.class?.name) ? (s.registrationNumber || '—') : '—'}
                   </td>
                   <td className="px-4 py-3 text-slate2">{s.guardianName}</td>
+                  <td className="px-4 py-3 font-mono text-xs text-slate2">{s.fatherCnic || '—'}</td>
                   <td className="px-4 py-3 text-slate2">{s.religion || '—'}</td>
                   <td className="px-4 py-3">
                     {s.orphanStatus === 'DOUBLE' ? (
