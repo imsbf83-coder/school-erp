@@ -2,9 +2,12 @@ const express = require('express');
 const { body, validationResult, query } = require('express-validator');
 const prisma = require('../prismaClient');
 const { requireAuth } = require('../middleware/auth');
+const { MODULES, requireRoleOrPermission } = require('../utils/permissions');
 
 const router = express.Router();
 router.use(requireAuth);
+// ADMIN and TEACHER always pass; anyone else needs the QUESTION_BANK module.
+router.use(requireRoleOrPermission(['ADMIN', 'TEACHER'], MODULES.QUESTION_BANK));
 
 // ---------- Validation helpers ----------
 
@@ -188,8 +191,8 @@ router.get('/', async (req, res, next) => {
     // Search in question text or answer key
     if (search) {
       where.OR = [
-        { text: { contains: search } },
-        { answerKey: { contains: search } },
+        { text: { contains: search, mode: 'insensitive' } },
+        { answerKey: { contains: search, mode: 'insensitive' } },
       ];
     }
 
@@ -227,23 +230,6 @@ router.get('/', async (req, res, next) => {
     ]);
 
     res.json({ questions, total, page: Number(page), pageSize: take });
-  } catch (err) {
-    next(err);
-  }
-});
-
-// GET /questions/:id
-router.get('/:id', async (req, res, next) => {
-  try {
-    const question = await prisma.question.findUnique({
-      where: { id: Number(req.params.id) },
-      include: {
-        chapter: { include: { subject: { include: { class: true } } } },
-        createdBy: { select: { id: true, name: true } },
-      },
-    });
-    if (!question) return res.status(404).json({ error: 'Question not found' });
-    res.json(question);
   } catch (err) {
     next(err);
   }
@@ -845,6 +831,25 @@ router.get('/stats/overview', async (req, res, next) => {
         totalMarks: c._sum.marks || 0,
       })),
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// NOTE: must stay LAST among GET routes. '/:id' matches any single path
+// segment, so declared earlier it swallows /blueprints and /papers.
+// GET /questions/:id
+router.get('/:id', async (req, res, next) => {
+  try {
+    const question = await prisma.question.findUnique({
+      where: { id: Number(req.params.id) },
+      include: {
+        chapter: { include: { subject: { include: { class: true } } } },
+        createdBy: { select: { id: true, name: true } },
+      },
+    });
+    if (!question) return res.status(404).json({ error: 'Question not found' });
+    res.json(question);
   } catch (err) {
     next(err);
   }
