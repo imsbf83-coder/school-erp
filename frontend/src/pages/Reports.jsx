@@ -56,8 +56,10 @@ export default function Reports() {
           .print-area .sec-table th, .print-area .sec-table td { padding: 2px 4px !important; font-size: 9px !important; white-space: normal !important; word-break: break-word !important; min-width: 0 !important; max-width: none !important; }
           .print-area .sec-table th, .print-area .sec-table td { overflow: hidden; }
           .print-area .sec-table .p-nowrap, .print-area .sec-table .p-nowrap * { white-space: nowrap !important; }
+          .print-area .name-2line, .print-area .father-2line { display: -webkit-box !important; -webkit-line-clamp: 2 !important; -webkit-box-orient: vertical !important; overflow: hidden !important; }
           .print-area .sec-slide { display: none !important; }
         }
+        .name-2line, .father-2line { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
         .sec-list-scroll { scrollbar-width: thin; scrollbar-color: #9ca3af #e5e7eb; }
         .sec-list-scroll::-webkit-scrollbar { height: 14px; width: 12px; }
         .sec-list-scroll::-webkit-scrollbar-track { background: #e5e7eb; }
@@ -234,7 +236,7 @@ function SectionListReport({ classes }) {
   function wrapName(v) {
     const t = (v || '').trim();
     if (!t) return '—';
-    return t.split(/\s+/).map((w, i) => <span key={i} className="block">{w}</span>);
+    return <span title={t}>{t}</span>;
   }
 
   function rowValue(s, key, idx) {
@@ -360,7 +362,7 @@ function SectionListReport({ classes }) {
               students.map((s, idx) => (
                 <tr key={s.id} className="border-b border-ink/5 last:border-0">
                   {cols.map((c) => (
-                    <td key={c.key} className={`px-2 py-2 text-sm ${c.key === 'sr' ? 'font-mono text-xs text-center' : ''} ${c.key === 'admNo' ? 'font-mono text-xs' : ''} ${c.key === 'dob' ? 'whitespace-nowrap text-xs' : ''} ${['address','name','father','bForm','cnic','contact'].includes(c.key) ? 'whitespace-normal align-top' : 'text-slate2 text-xs'} ${c.key === 'address' ? 'min-w-[280px] max-w-[340px] text-sm' : ''} ${['name','father'].includes(c.key) ? 'min-w-[110px]' : ''} ${['bForm','cnic'].includes(c.key) ? 'font-mono min-w-[80px]' : ''} ${c.key === 'contact' ? 'font-mono min-w-[70px]' : ''} ${PRINT_W[c.key] || ''} ${P_NOWRAP.includes(c.key) ? 'p-nowrap' : ''}`}>{rowValue(s, c.key, idx)}</td>
+                    <td key={c.key} className={`px-2 py-2 text-sm ${c.key === 'sr' ? 'font-mono text-xs text-center' : ''} ${c.key === 'admNo' ? 'font-mono text-xs' : ''} ${c.key === 'dob' ? 'whitespace-nowrap text-xs' : ''} ${['address','name','father','bForm','cnic','contact'].includes(c.key) ? 'whitespace-normal align-top' : 'text-slate2 text-xs'} ${c.key === 'address' ? 'min-w-[280px] max-w-[340px] text-sm' : ''} ${['name','father'].includes(c.key) ? 'min-w-[110px]' : ''} ${['bForm','cnic'].includes(c.key) ? 'font-mono min-w-[80px]' : ''} ${c.key === 'contact' ? 'font-mono min-w-[70px]' : ''} ${PRINT_W[c.key] || ''} ${P_NOWRAP.includes(c.key) ? 'p-nowrap' : ''}`}>{c.key === 'name' || c.key === 'father' ? <span className={c.key === 'name' ? 'name-2line' : 'father-2line'}>{rowValue(s, c.key, idx)}</span> : rowValue(s, c.key, idx)}</td>
                   ))}
                 </tr>
               ))
