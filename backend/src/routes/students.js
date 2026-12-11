@@ -82,6 +82,39 @@ function normOrphanStatus(raw) {
   return v; // falls through to the isIn check, reported as a clear error
 }
 
+// Date cells in a CSV arrive in whatever form the register they were copied
+// from used: ISO ("2014-03-12"), register order ("12-03-2014", "12/03/2014" —
+// day first, the way Pakistani registers write dates), no-year ("12-03"), or
+// Excel's own date number ("44927"). This parses them all into a UTC-midnight
+// Date so a date cell can never make a whole row fail an import.
+//   returns a Date  -> parsed
+//   returns null    -> cell was empty (fine)
+//   returns undefined -> present but unreadable (reported per row)
+function tryDay(yyyy, mm, dd) {
+  const d = new Date(Date.UTC(Number(yyyy), Number(mm) - 1, Number(dd)));
+  // real-calendar check: "31-02-2014" rolls over to 1 March — reject it
+  if (d.getUTCFullYear() !== Number(yyyy) || d.getUTCMonth() !== Number(mm) - 1 || d.getUTCDate() !== Number(dd)) return undefined;
+  return d;
+}
+
+function parseImportDate(raw) {
+  const s = String(raw ?? '').trim();
+  if (!s) return null;
+  // 5-6 digit number = Excel serial (days since 1899-12-30, Excel's epoch).
+  // 4 digits are deliberately NOT matched here: "2014" is a year, not a serial.
+  if (/^\d{5,6}$/.test(s)) {
+    const d = new Date(Date.parse('1899-12-30T00:00:00Z') + Number(s) * 86400000);
+    return d.getUTCFullYear() >= 1900 && d.getUTCFullYear() <= 2100 ? d : undefined;
+  }
+  let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);       // 2014-03-12
+  if (m) return tryDay(m[1], m[2], m[3]);
+  m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);           // 12-03-2014 (day first)
+  if (m) return tryDay(m[3], m[2], m[1]);
+  m = s.match(/^(\d{1,2})[-/.](\d{1,2})$/);                       // 12-03 -> this year
+  if (m) return tryDay(String(new Date().getFullYear()), m[2], m[1]);
+  return undefined;
+}
+
 // ---------- GET /students ----------
 
 router.get('/', async (req, res, next) => {
@@ -311,10 +344,7 @@ router.post('/', createStudentValidation, async (req, res, next) => {
     if (d.fatherCnic) data.fatherCnic = d.fatherCnic;
     if (d.bFormNumber) data.bFormNumber = d.bFormNumber;
     if (d.religion) data.religion = d.religion;
-    // NB: `registrationNumber` (FBISE Reg. No.) is deliberately NOT written:
-    // the Student model in schema.prisma has no such column (schema change
-    // deferred), and sending it makes Prisma reject the whole create/update
-    // with "Unknown argument", which surfaces as a 500 on the client.
+    if (d.registrationNumber) data.registrationNumber = d.registrationNumber;
     if (d.photoUrl) data.photoUrl = d.photoUrl;
     if (d.busRouteId) data.busRouteId = Number(d.busRouteId);
     if (d.busPickupPoint) data.busPickupPoint = d.busPickupPoint;
@@ -373,12 +403,9 @@ router.post(
           const admissionNumber = r.admissionNumber ? String(r.admissionNumber).trim() : '';
           const existing = admissionNumber ? await prisma.student.findUnique({ where: { admissionNumber } }) : null;
 
-          let dateOfBirth = null;
-          if (r.dateOfBirth) {
-            dateOfBirth = new Date(r.dateOfBirth);
-            if (Number.isNaN(dateOfBirth.getTime())) {
-              throw new Error('Date of Birth is not a valid date (use YYYY-MM-DD)');
-            }
+          let dateOfBirth = parseImportDate(r.dateOfBirth);
+          if (dateOfBirth === undefined) {
+            throw new Error('Date of Birth is not a valid date (use YYYY-MM-DD, DD-MM-YYYY, or an Excel date)');
           }
 
           const studentGroupRaw = normStudentGroup(r.studentGroup);
@@ -409,6 +436,7 @@ router.post(
             if (r.bFormNumber) update.bFormNumber = String(r.bFormNumber).trim();
             if (r.fatherCnic) update.fatherCnic = String(r.fatherCnic).trim();
             if (r.religion) update.religion = String(r.religion).trim();
+            if (r.registrationNumber) update.registrationNumber = String(r.registrationNumber).trim();
             if (r.address) update.address = String(r.address).trim();
             if (studentGroupRaw) update.studentGroup = studentGroupRaw;
             if (String(r.orphanStatus || '').trim()) update.orphanStatus = orphanStatusRaw;
@@ -430,6 +458,7 @@ router.post(
                 bFormNumber: r.bFormNumber || null,
                 fatherCnic: r.fatherCnic || null,
                 religion: r.religion || null,
+                registrationNumber: r.registrationNumber || null,
                 address: r.address || null,
                 studentGroup: studentGroupRaw || null,
                 orphanStatus: orphanStatusRaw,
@@ -506,7 +535,7 @@ router.put('/:id', updateStudentValidation, async (req, res, next) => {
       'firstName', 'lastName', 'gender', 'classId', 'section',
       'rollNumber', 'guardianName', 'guardianPhone', 'guardianEmail',
       'guardianRelation', 'phone', 'email', 'address',
-      'fatherCnic', 'bFormNumber', 'religion', 'photoUrl',
+      'fatherCnic', 'bFormNumber', 'religion', 'registrationNumber', 'photoUrl',
       'studentGroup', 'orphanStatus', 'status',
       'busRouteId', 'busPickupPoint', 'busFeeDiscount', 'busFeeDiscountReason',
     ];
@@ -546,7 +575,7 @@ router.post('/:id/readmit', async (req, res, next) => {
       });
     }
 
-    const { admissionNumber, classId, section, rollNumber } = clean(req.body);
+    const { admissionNumber, classId, section, rollNumber, registrationNumber } = clean(req.body);
     if (!admissionNumber || !classId) {
       return res.status(400).json({ error: 'A new admission number and class are required.' });
     }
@@ -576,6 +605,7 @@ router.post('/:id/readmit', async (req, res, next) => {
         fatherCnic: old.fatherCnic,
         bFormNumber: old.bFormNumber,
         religion: old.religion,
+        registrationNumber: registrationNumber || null,
         studentGroup: old.studentGroup,
         orphanStatus: old.orphanStatus,
         classId: cls.id,
