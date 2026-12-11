@@ -97,6 +97,21 @@ const fmtDay = (iso) => (iso ? `${String(iso).slice(8, 10)}-${String(iso).slice(
 const groupLabel = (g) => (g === 'COMPUTER' ? 'Computer' : g === 'BIOLOGY' ? 'Biology' : '');
 const orphanLabel = (s) => (s === 'SINGLE' ? 'Single' : s === 'DOUBLE' ? 'Double' : '');
 
+// B-Form, CNIC and phone numbers must print as full digits. The database can
+// hand these back in scientific notation ("6.11017E+12") — as a JS number or
+// as a string — which is why some rows show mangled values. Convert the
+// scientific forms back to plain digits; normal digit strings pass through.
+const plainNum = (v) => {
+  if (v === null || v === undefined || v === '') return '';
+  const s = String(v).trim();
+  if (!s) return '';
+  if (/[eE]\+?\d+$/.test(s)) {
+    const n = Number(s);
+    return Number.isNaN(n) ? s : String(Math.round(n));
+  }
+  return s;
+};
+
 // ---- 1. Class / Section List — a printable roll for one or more classes ----
 function SectionListReport({ classes }) {
   const [classIds, setClassIds] = useState([]);
@@ -166,10 +181,10 @@ function SectionListReport({ classes }) {
         admissionNumber: s.admissionNumber,
         name: `${s.firstName} ${s.lastName}`,
         fatherName: s.guardianName || '',
-        bFormNumber: s.bFormNumber || '',
-        fatherCnic: s.fatherCnic || '',
+        bFormNumber: plainNum(s.bFormNumber),
+        fatherCnic: plainNum(s.fatherCnic),
         dateOfBirth: s.dateOfBirth ? fmtDay(s.dateOfBirth) : '',
-        contactNo: s.guardianPhone || '',
+        contactNo: plainNum(s.guardianPhone),
         religion: s.religion || '',
         studentGroup: groupLabel(s.studentGroup),
         orphanStatus: orphanLabel(s.orphanStatus),
@@ -236,10 +251,10 @@ function SectionListReport({ classes }) {
                   <td className="px-4 py-3 font-mono text-xs whitespace-nowrap">{s.admissionNumber}</td>
                   <td className="px-4 py-3">{s.firstName} {s.lastName}</td>
                   <td className="px-4 py-3 text-slate2">{s.guardianName || '—'}</td>
-                  <td className="px-4 py-3 text-slate2">{s.bFormNumber || '—'}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-slate2">{s.fatherCnic || '—'}</td>
+                  <td className="px-4 py-3 text-slate2">{plainNum(s.bFormNumber) || '—'}</td>
+                  <td className="px-4 py-3 font-mono text-xs text-slate2">{plainNum(s.fatherCnic) || '—'}</td>
                   <td className="px-4 py-3 text-slate2 whitespace-nowrap">{s.dateOfBirth ? fmtDay(s.dateOfBirth) : '—'}</td>
-                  <td className="px-4 py-3 text-slate2">{s.guardianPhone || '—'}</td>
+                  <td className="px-4 py-3 text-slate2 whitespace-nowrap">{plainNum(s.guardianPhone) || '—'}</td>
                   <td className="px-4 py-3 text-slate2">{s.religion || '—'}</td>
                   <td className="px-4 py-3 text-slate2">{groupLabel(s.studentGroup) || '—'}</td>
                   <td className="px-4 py-3 text-slate2">{orphanLabel(s.orphanStatus) || '—'}</td>

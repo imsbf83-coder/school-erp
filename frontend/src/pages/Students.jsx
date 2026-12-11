@@ -53,6 +53,21 @@ function isMatricClass(name) {
   return /(^|\D)(9|10)(\D|$)/.test(n) || /\b(ix|x|ninth|tenth|matric)\b/.test(n);
 }
 
+// CNIC / phone numbers must print as full digits. The database can hand these
+// back in scientific notation ("3.83031E+12") — as a JS number or as a string
+// — which mangles large values. Convert the scientific forms back to plain
+// digits; normal digit strings pass through untouched.
+function plainNum(v) {
+  if (v === null || v === undefined || v === '') return '';
+  const s = String(v).trim();
+  if (!s) return '';
+  if (/[eE]\+?\d+$/.test(s)) {
+    const n = Number(s);
+    return Number.isNaN(n) ? s : String(Math.round(n));
+  }
+  return s;
+}
+
 const emptyForm = {
   admissionNumber: '',
   firstName: '',
@@ -541,7 +556,7 @@ export default function Students() {
       isMatricClass(s.class?.name) ? (s.registrationNumber || '') : '',
       s.religion || '',
       s.guardianName || '',
-      s.guardianPhone || '',
+      plainNum(s.guardianPhone),
       s.orphanStatus || '',
       s.status || '',
     ]);
@@ -951,7 +966,7 @@ export default function Students() {
                     {isMatricClass(s.class?.name) ? (s.registrationNumber || '—') : '—'}
                   </td>
                   <td className="px-4 py-3 text-slate2">{s.guardianName}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-slate2">{s.fatherCnic || '—'}</td>
+                  <td className="px-4 py-3 font-mono text-xs text-slate2">{plainNum(s.fatherCnic) || '—'}</td>
                   <td className="px-4 py-3 text-slate2">{s.religion || '—'}</td>
                   <td className="px-4 py-3">
                     {s.orphanStatus === 'DOUBLE' ? (
