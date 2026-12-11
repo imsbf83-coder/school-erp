@@ -145,11 +145,6 @@ model Student {
   class      Class   @relation(fields: [classId], references: [id])
   section    String?
   rollNumber String?
-  // Board registration number (FBISE Reg. No.), typically for 9th/10th.
-  // Every screen that shows/edits "FBISE Reg. No." reads and writes this
-  // field — without it any student update that carries a value fails with a
-  // 500, because the Prisma client has no such arg.
-  registrationNumber String?
 
   // REGULAR = currently enrolled, appears in class lists.
   // STRUCK_OFF / SLC / PASSOUT = exit statuses, each with its own report;
