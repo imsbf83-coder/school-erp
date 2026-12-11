@@ -337,24 +337,24 @@ function SectionListReport({ classes }) {
 
       <div ref={scrollRef} onScroll={measureScroll} tabIndex={0}
         className="sec-list-scroll bg-white border border-ink/10 rounded-lg overflow-x-scroll">
-        <table className="register-table sec-table w-full text-sm" style={{ minWidth: Math.max(900, cols.length * 150) }}>
+        <table className="register-table sec-table w-full text-xs" style={{ minWidth: Math.max(760, cols.length * 120) }}>
           <thead>
             <tr className="border-b border-ink/10 text-left">
               {cols.map((c) => (
-                <th key={c.key} className={`px-4 py-3 ${c.key === 'sr' ? 'px-2 w-12 text-center' : ''} ${['address','name','father'].includes(c.key) ? 'min-w-[150px]' : ''} ${['bForm','cnic','contact'].includes(c.key) ? 'min-w-[110px]' : ''}`}>{c.label}</th>
+                <th key={c.key} className={`px-2 py-2 text-xs ${c.key === 'sr' ? 'w-10 text-center' : ''} ${c.key === 'address' ? 'min-w-[280px] max-w-[340px]' : ''} ${['name','father'].includes(c.key) ? 'min-w-[110px]' : ''} ${['bForm','cnic'].includes(c.key) ? 'min-w-[80px]' : ''} ${c.key === 'contact' ? 'min-w-[70px]' : ''}`}>{c.label}</th>
               ))}
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td className="px-4 py-6 text-slate2" colSpan={cols.length}>Loading…</td></tr>
+              <tr><td className="px-2 py-6 text-slate2" colSpan={cols.length}>Loading…</td></tr>
             ) : students.length === 0 ? (
-              <tr><td className="px-4 py-6 text-slate2" colSpan={cols.length}>No students in the selected class(es).</td></tr>
+              <tr><td className="px-2 py-6 text-slate2" colSpan={cols.length}>No students in the selected class(es).</td></tr>
             ) : (
               students.map((s, idx) => (
                 <tr key={s.id} className="border-b border-ink/5 last:border-0">
                   {cols.map((c) => (
-                    <td key={c.key} className={`px-4 py-3 ${c.key === 'sr' ? 'px-2 font-mono text-xs text-center' : ''} ${(c.key === 'admNo' || c.key === 'cnic') ? 'font-mono text-xs' : ''} ${(c.key === 'dob') ? 'whitespace-nowrap' : ''} ${['address','name','father','bForm','cnic','contact'].includes(c.key) ? 'whitespace-normal align-top' : 'text-slate2'} ${c.key === 'address' ? 'min-w-[220px] max-w-[340px]' : ''} ${['name','father'].includes(c.key) ? 'min-w-[150px]' : ''}`}>{rowValue(s, c.key, idx)}</td>
+                    <td key={c.key} className={`px-2 py-2 text-sm ${c.key === 'sr' ? 'font-mono text-xs text-center' : ''} ${c.key === 'admNo' ? 'font-mono text-xs' : ''} ${c.key === 'dob' ? 'whitespace-nowrap text-xs' : ''} ${['address','name','father','bForm','cnic','contact'].includes(c.key) ? 'whitespace-normal align-top' : 'text-slate2 text-xs'} ${c.key === 'address' ? 'min-w-[280px] max-w-[340px] text-sm' : ''} ${['name','father'].includes(c.key) ? 'min-w-[110px]' : ''} ${['bForm','cnic'].includes(c.key) ? 'font-mono min-w-[80px]' : ''} ${c.key === 'contact' ? 'font-mono min-w-[70px]' : ''}`}>{rowValue(s, c.key, idx)}</td>
                   ))}
                 </tr>
               ))
