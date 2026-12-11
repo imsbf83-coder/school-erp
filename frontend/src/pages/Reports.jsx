@@ -121,7 +121,7 @@ const plainNum = (v) => {
 const SECTION_LIST_COLUMNS = [
   { key: 'class',    label: 'Class',          group: 'Basics',   locked: true },
   { key: 'sr',       label: 'S.R. #',         group: 'Basics' },
-  { key: 'admNo',    label: 'Admission No.',  group: 'Identity' },
+  { key: 'admNo',    label: 'Admn #',         group: 'Identity' },
   { key: 'name',     label: 'Student Name',   group: 'Identity', locked: true },
   { key: 'father',   label: 'Father Name',    group: 'Identity' },
   { key: 'bForm',    label: 'B-Form No.',     group: 'Documents' },
@@ -216,17 +216,32 @@ function SectionListReport({ classes }) {
     el.scrollTo({ left: ratio * (el.scrollWidth - el.clientWidth), behavior: 'smooth' });
   }
 
+
+  // Split helpers: B-Form/CNIC 5+8, Contact 3+7. Names wrap per word.
+  function splitNum(v, first) {
+    const d = plainNum(v);
+    if (!d) return '—';
+    const clean = d.replace(/\D/g, '');
+    if (clean.length <= first) return clean || d;
+    return (<><span className="block">{clean.slice(0, first)}</span><span className="block">{clean.slice(first)}</span></>);
+  }
+  function wrapName(v) {
+    const t = (v || '').trim();
+    if (!t) return '—';
+    return t.split(/\s+/).map((w, i) => <span key={i} className="block">{w}</span>);
+  }
+
   function rowValue(s, key, idx) {
     switch (key) {
-      case 'class': return (<><span>{s.class?.name || '—'}</span>{s.section && <span className="block text-xs text-slate2">Section {s.section}</span>}</>);
+      case 'class': { const cn = s.class?.name || '—'; const sec = (s.section || '').trim(); return sec ? `${cn}${sec}` : cn; }
       case 'sr': return s.rollNumber || '—';
       case 'admNo': return s.admissionNumber;
-      case 'name': return `${s.firstName} ${s.lastName}`;
-      case 'father': return s.guardianName || '—';
-      case 'bForm': return plainNum(s.bFormNumber) || '—';
-      case 'cnic': return plainNum(s.fatherCnic) || '—';
+      case 'name': return wrapName(`${s.firstName || ''} ${s.lastName || ''}`);
+      case 'father': return wrapName(s.guardianName || '');
+      case 'bForm': return splitNum(s.bFormNumber, 5);
+      case 'cnic': return splitNum(s.fatherCnic, 5);
       case 'dob': return s.dateOfBirth ? fmtDay(s.dateOfBirth) : '—';
-      case 'contact': return plainNum(s.guardianPhone) || '—';
+      case 'contact': return splitNum(s.guardianPhone, 3);
       case 'religion': return s.religion || '—';
       case 'group': return groupLabel(s.studentGroup) || '—';
       case 'orphan': return orphanLabel(s.orphanStatus) || '—';
@@ -326,7 +341,7 @@ function SectionListReport({ classes }) {
           <thead>
             <tr className="border-b border-ink/10 text-left">
               {cols.map((c) => (
-                <th key={c.key} className={`px-4 py-3 ${c.key === 'sr' ? 'px-2 w-12 text-center' : ''} ${c.key === 'address' || c.key === 'name' ? 'min-w-[220px]' : ''}`}>{c.label}</th>
+                <th key={c.key} className={`px-4 py-3 ${c.key === 'sr' ? 'px-2 w-12 text-center' : ''} ${['address','name','father'].includes(c.key) ? 'min-w-[150px]' : ''} ${['bForm','cnic','contact'].includes(c.key) ? 'min-w-[110px]' : ''}`}>{c.label}</th>
               ))}
             </tr>
           </thead>
@@ -339,7 +354,7 @@ function SectionListReport({ classes }) {
               students.map((s, idx) => (
                 <tr key={s.id} className="border-b border-ink/5 last:border-0">
                   {cols.map((c) => (
-                    <td key={c.key} className={`px-4 py-3 ${c.key === 'sr' ? 'px-2 font-mono text-xs text-center' : ''} ${(c.key === 'admNo' || c.key === 'cnic') ? 'font-mono text-xs whitespace-nowrap' : ''} ${(c.key === 'dob' || c.key === 'contact') ? 'whitespace-nowrap' : ''} ${c.key === 'address' ? 'min-w-[220px] max-w-[340px]' : 'text-slate2'}`}>{rowValue(s, c.key, idx)}</td>
+                    <td key={c.key} className={`px-4 py-3 ${c.key === 'sr' ? 'px-2 font-mono text-xs text-center' : ''} ${(c.key === 'admNo' || c.key === 'cnic') ? 'font-mono text-xs' : ''} ${(c.key === 'dob') ? 'whitespace-nowrap' : ''} ${['address','name','father','bForm','cnic','contact'].includes(c.key) ? 'whitespace-normal align-top' : 'text-slate2'} ${c.key === 'address' ? 'min-w-[220px] max-w-[340px]' : ''} ${['name','father'].includes(c.key) ? 'min-w-[150px]' : ''}`}>{rowValue(s, c.key, idx)}</td>
                   ))}
                 </tr>
               ))
