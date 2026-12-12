@@ -882,13 +882,7 @@ export default function QuestionsBank() {
               value={uploadText}
               onChange={e => setUploadText(e.target.value)}
               rows={10}
-              placeholder={"1. What is the capital of Pakistan?
-A) Karachi
-B) Islamabad *
-C) Lahore
-D) Peshawar
-
-2. Explain photosynthesis."}
+              placeholder={"1. What is the capital of Pakistan?\\nA) Karachi\\nB) Islamabad *\\nC) Lahore\\nD) Peshawar\\n\\n2. Explain photosynthesis."}
               className="w-full border border-ink/20 rounded-md px-3 py-2 bg-white font-mono text-xs mb-3"
             />
 
