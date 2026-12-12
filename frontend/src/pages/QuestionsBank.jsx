@@ -43,6 +43,46 @@ const PAPER_STATUSES = [
   { value: 'PRINTED', label: 'Printed' },
 ];
 
+function OptionEditor({ options, onChange }) {
+  function set(i, k, v) {
+    const next = options.map((o, idx) => (idx === i ? { ...o, [k]: v } : o));
+    onChange(next);
+  }
+  function add() {
+    onChange([...options, { id: String.fromCharCode(65 + options.length), text: '', isCorrect: false }]);
+  }
+  function remove(i) {
+    onChange(options.filter((_, idx) => idx !== i).map((o, idx) => ({ ...o, id: String.fromCharCode(65 + idx) })));
+  }
+  return (
+    <div>
+      <label className="block text-sm text-slate2 mb-1">Options & Correct Answer</label>
+      <div className="space-y-2">
+        {options.map((o, i) => (
+          <div key={i} className="flex items-center gap-2">
+            <span className="w-6 text-sm font-medium">{o.id}.</span>
+            <input
+              value={o.text}
+              onChange={(e) => set(i, 'text', e.target.value)}
+              placeholder={`Option ${o.id}`}
+              className="flex-1 border border-ink/20 rounded-md px-3 py-2 text-sm bg-white"
+            />
+            <label className="flex items-center gap-1 text-xs text-slate2 whitespace-nowrap">
+              <input type="checkbox" checked={!!o.isCorrect} onChange={(e) => set(i, 'isCorrect', e.target.checked)} />
+              Correct
+            </label>
+            <button type="button" onClick={() => remove(i)} className="text-xs text-absent hover:underline">✕</button>
+          </div>
+        ))}
+        <button type="button" onClick={add} className="text-sm text-ink hover:underline">+ Add Option</button>
+      </div>
+      {options.some((o) => o.isCorrect) && (
+        <p className="text-xs text-present mt-1">✓ Answer marked</p>
+      )}
+    </div>
+  );
+}
+
 function Field({ label, value, onChange, type = 'text', required, placeholder, rows }) {
   return (
     <div>
@@ -125,12 +165,34 @@ export default function QuestionsBank() {
     pageSize: 20,
   });
 
+  // Class/Subject/Chapter pickers inside the Add Question form
+  const [modalSubjects, setModalSubjects] = useState([]);
+  const [modalChapters, setModalChapters] = useState([]);
+  // Blueprint modal pickers (independent of the filter row)
+  const [bpModalSubjects, setBpModalSubjects] = useState([]);
+  const [bpModalChapters, setBpModalChapters] = useState([]);
+  // MCQ option editor
+  const [optionEditor, setOptionEditor] = useState(false);
+  // Upload a question paper and extract questions
+  const [uploadModal, setUploadModal] = useState(false);
+  const [uploadText, setUploadText] = useState('');
+  const [uploadChapter, setUploadChapter] = useState('');
+  const [uploadPreview, setUploadPreview] = useState([]);
+  const [uploadClasses, setUploadClasses] = useState([]);
+  const [uploadSubjects, setUploadSubjects] = useState([]);
+  const [uploadChapters, setUploadChapters] = useState([]);
+  const [uploadClass, setUploadClass] = useState('');
+  const [uploadSubject, setUploadSubject] = useState('');
+
   const [questionModal, setQuestionModal] = useState(null);
   const [questionForm, setQuestionForm] = useState({
+    classId: '',
+    subjectId: '',
     chapterId: '',
     type: 'MCQ_SINGLE',
     text: '',
     content: '',
+    options: [],
     answerKey: '',
     marks: 1,
     difficulty: 'MEDIUM',
@@ -176,6 +238,90 @@ export default function QuestionsBank() {
     if (!filters.subjectId) { setChapters([]); return; }
     const { data } = await client.get('/questions/chapters', { params: { subjectId: filters.subjectId } });
     setChapters(data);
+  }
+
+  async function loadModalSubjects(classId) {
+    if (!classId) { setModalSubjects([]); setModalChapters([]); return; }
+    const { data } = await client.get('/questions/subjects', { params: { classId } });
+    setModalSubjects(data);
+  }
+  async function loadModalChapters(subjectId) {
+    if (!subjectId) { setModalChapters([]); return; }
+    const { data } = await client.get('/questions/chapters', { params: { subjectId } });
+    setModalChapters(data);
+  }
+  async function loadBpSubjects(classId) {
+    if (!classId) { setBpModalSubjects([]); setBpModalChapters([]); return; }
+    const { data } = await client.get('/questions/subjects', { params: { classId } });
+    setBpModalSubjects(data);
+  }
+  async function loadBpChapters(subjectId) {
+    if (!subjectId) { setBpModalChapters([]); return; }
+    const { data } = await client.get('/questions/chapters', { params: { subjectId } });
+    setBpModalChapters(data);
+  }
+  async function loadUploadSubjects(classId) {
+    if (!classId) { setUploadSubjects([]); setUploadChapters([]); return; }
+    const { data } = await client.get('/questions/subjects', { params: { classId } });
+    setUploadSubjects(data);
+  }
+  async function loadUploadChapters(subjectId) {
+    if (!subjectId) { setUploadChapters([]); return; }
+    const { data } = await client.get('/questions/chapters', { params: { subjectId } });
+    setUploadChapters(data);
+  }
+
+  // Parse pasted/uploaded paper text into questions + options.
+  function parsePaper(text) {
+    const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const out = [];
+    let cur = null;
+    for (const line of lines) {
+      const qm = line.match(/^(?:Q|Question|q)?\s*\d+[.)]\s+(.+)/);
+      const om = line.match(/^([A-D])[.)]\s+(.+)/);
+      if (qm && !om) {
+        if (cur) out.push(cur);
+        cur = { text: qm[1], type: 'SHORT_ANSWER', options: [], answerKey: '' };
+      } else if (om && cur) {
+        const correct = /\*|✓|✔/.test(om[2]);
+        cur.options.push({ id: om[1], text: om[2].replace(/\*|✓|✔/g, '').trim(), isCorrect: correct });
+        cur.type = 'MCQ_SINGLE';
+      } else if (cur) {
+        cur.text += ' ' + line;
+      }
+    }
+    if (cur) out.push(cur);
+    return out;
+  }
+
+  function runParse() {
+    setUploadPreview(parsePaper(uploadText));
+  }
+  function clearUpload() {
+    setUploadModal(false); setUploadText(''); setUploadPreview([]); setUploadChapter('');
+    setUploadClass(''); setUploadSubject(''); setUploadSubjects([]); setUploadChapters([]);
+  }
+  async function importUploaded() {
+    if (!uploadChapter) { toast('Pick a chapter first', 'warning'); return; }
+    if (!uploadPreview.length) { toast('No questions parsed', 'warning'); return; }
+    setSaving(true);
+    try {
+      const questions = uploadPreview.map(q => ({
+        chapterId: Number(uploadChapter),
+        type: q.options.length ? 'MCQ_SINGLE' : 'SHORT_ANSWER',
+        text: q.text,
+        content: q.options.length ? JSON.stringify(q.options) : null,
+        answerKey: q.options.length ? null : (q.answerKey || null),
+        marks: 1,
+        difficulty: 'MEDIUM',
+      }));
+      const { data } = await client.post('/questions/bulk', { questions });
+      toast(`Imported ${data.created}, failed ${data.failed}`, data.failed ? 'warning' : 'success');
+      clearUpload();
+      loadQuestions();
+    } catch (err) {
+      toast(err.response?.data?.error || 'Import failed', 'error');
+    } finally { setSaving(false); }
   }
 
   async function loadQuestions() {
@@ -225,13 +371,22 @@ export default function QuestionsBank() {
 
   function openQuestionModal(mode, q = null) {
     if (mode === 'create') {
-      setQuestionForm({ chapterId: filters.chapterId || '', type: 'MCQ_SINGLE', text: '', content: '', answerKey: '', marks: 1, difficulty: 'MEDIUM', bloomLevel: '', tags: '', partialCredit: false });
+      setQuestionForm({ classId: filters.classId || '', subjectId: filters.subjectId || '', chapterId: filters.chapterId || '', type: 'MCQ_SINGLE', text: '', content: '', options: [], answerKey: '', marks: 1, difficulty: 'MEDIUM', bloomLevel: '', tags: '', partialCredit: false });
+      loadModalSubjects(filters.classId);
+      loadModalChapters(filters.subjectId);
     } else {
+      let opts = [];
+      if (['MCQ_SINGLE', 'MCQ_MULTIPLE'].includes(q.type) && q.content) {
+        try { const arr = JSON.parse(q.content); if (Array.isArray(arr)) opts = arr; } catch {}
+      }
       setQuestionForm({
+        classId: q.chapter?.subject?.classId || '',
+        subjectId: q.chapter?.subjectId || '',
         chapterId: q.chapterId,
         type: q.type,
         text: q.text,
         content: q.content || '',
+        options: opts,
         answerKey: q.answerKey || '',
         marks: q.marks,
         difficulty: q.difficulty,
@@ -239,6 +394,8 @@ export default function QuestionsBank() {
         tags: q.tags || '',
         partialCredit: q.partialCredit || false,
       });
+      loadModalSubjects(q.chapter?.subject?.classId || '');
+      loadModalChapters(q.chapter?.subjectId || '');
     }
     setQuestionModal({ mode, question: q });
   }
@@ -247,11 +404,17 @@ export default function QuestionsBank() {
     e.preventDefault();
     setSaving(true);
     try {
+      const payload = { ...questionForm };
+      if (['MCQ_SINGLE', 'MCQ_MULTIPLE'].includes(questionForm.type)) {
+        if (questionForm.options.length) {
+          payload.content = JSON.stringify(questionForm.options);
+        }
+      }
       if (questionModal.mode === 'create') {
-        await client.post('/questions', questionForm);
+        await client.post('/questions', payload);
         toast('Question created', 'success');
       } else {
-        await client.put(`/questions/${questionModal.question.id}`, questionForm);
+        await client.put(`/questions/${questionModal.question.id}`, payload);
         toast('Question updated', 'success');
       }
       setQuestionModal(null);
@@ -277,6 +440,8 @@ export default function QuestionsBank() {
   function openBlueprintModal(mode, bp = null) {
     if (mode === 'create') {
       setBlueprintForm({ classId: filters.classId || '', subjectId: filters.subjectId || '', name: '', category: 'CUSTOM', totalMarks: 100, duration: 180, instructions: '', items: [] });
+      loadBpSubjects(filters.classId);
+      loadBpChapters(filters.subjectId);
     } else {
       setBlueprintForm({
         classId: bp.classId,
@@ -289,6 +454,8 @@ export default function QuestionsBank() {
         items: bp.items.map(i => ({ chapterId: i.chapterId, questionType: i.questionType, difficulty: i.difficulty, marks: i.marks, count: i.count })),
       });
     }
+    loadBpSubjects(bp.classId);
+    loadBpChapters(bp.subjectId);
     setBlueprintModal({ mode, blueprint: bp });
   }
 
@@ -408,12 +575,20 @@ export default function QuestionsBank() {
         action={
           <div className="flex gap-2">
             {activeTab === 'questions' && (
-              <button
-                onClick={() => openQuestionModal('create')}
-                className="text-sm px-4 py-2 rounded-md bg-ink text-white hover:bg-ink-light"
-              >
-                + Add Question
-              </button>
+              <>
+                <button
+                  onClick={() => { setUploadModal(true); setUploadClasses(classes); }}
+                  className="text-sm px-4 py-2 rounded-md border border-ink/20 text-ink hover:bg-white"
+                >
+                  Upload Paper
+                </button>
+                <button
+                  onClick={() => openQuestionModal('create')}
+                  className="text-sm px-4 py-2 rounded-md bg-ink text-white hover:bg-ink-light"
+                >
+                  + Add Question
+                </button>
+              </>
             )}
             {activeTab === 'blueprints' && (
               <button
@@ -686,12 +861,94 @@ export default function QuestionsBank() {
         </div>
       )}
 
+      {uploadModal && (
+        <div className="fixed inset-0 bg-ink/40 flex items-center justify-center z-50 p-4 overflow-y-auto">
+          <div className="bg-white border border-ink/10 rounded-lg p-6 w-full max-w-3xl max-h-[90vh] overflow-y-auto">
+            <h3 className="text-sm font-medium text-ink mb-4">Upload Question Paper</h3>
+            <p className="text-xs text-slate2 mb-3">Paste the paper text below (or pick a .txt file). Questions auto-detect as lines like "1. ..." / "Q1) ..." with options A, B, C, D marked correct by * or ✓.</p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-3">
+              <SelectField label="Class*" value={uploadClass}
+                onChange={v => { setUploadClass(v); setUploadSubject(''); setUploadChapter(''); loadUploadSubjects(v); }}
+                options={uploadClasses.map(c => ({ value: c.id, label: c.name }))} required />
+              <SelectField label="Subject*" value={uploadSubject}
+                onChange={v => { setUploadSubject(v); setUploadChapter(''); loadUploadChapters(v); }}
+                options={uploadSubjects.map(x => ({ value: x.id, label: x.name }))} required placeholder="Select subject" />
+              <SelectField label="Chapter*" value={uploadChapter} onChange={v => setUploadChapter(v)}
+                options={uploadChapters.map(x => ({ value: x.id, label: x.name }))} required placeholder="Select chapter" />
+            </div>
+
+            <textarea
+              value={uploadText}
+              onChange={e => setUploadText(e.target.value)}
+              rows={10}
+              placeholder={"1. What is the capital of Pakistan?
+A) Karachi
+B) Islamabad *
+C) Lahore
+D) Peshawar
+
+2. Explain photosynthesis."}
+              className="w-full border border-ink/20 rounded-md px-3 py-2 bg-white font-mono text-xs mb-3"
+            />
+
+            <div className="flex gap-2 mb-3">
+              <button type="button" onClick={runParse} className="text-sm px-4 py-2 rounded-md bg-ink text-white hover:bg-ink-light">Parse</button>
+              <label className="text-sm px-4 py-2 rounded-md border border-ink/20 hover:bg-white cursor-pointer">
+                Upload .txt
+                <input type="file" accept=".txt" className="hidden"
+                  onChange={e => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    const r = new FileReader();
+                    r.onload = () => { setUploadText(String(r.result)); runParse(); };
+                    r.readAsText(f);
+                  }} />
+              </label>
+              <button type="button" onClick={clearUpload} className="text-sm px-4 py-2 rounded-md border border-ink/20 hover:bg-white ml-auto">Cancel</button>
+            </div>
+
+            {uploadPreview.length > 0 && (
+              <div className="border border-ink/10 rounded-lg p-3 mb-3 max-h-64 overflow-y-auto">
+                <p className="text-xs text-slate2 mb-2">Preview — {uploadPreview.length} question(s) found:</p>
+                {uploadPreview.map((q, i) => (
+                  <div key={i} className="text-sm border-b border-ink/5 py-2 last:border-0">
+                    <div className="font-medium">Q{i + 1}. {q.text}</div>
+                    {q.options.length > 0 && (
+                      <div className="text-xs text-slate2 ml-4 mt-1">
+                        {q.options.map(o => <div key={o.id} className={o.isCorrect ? 'text-present font-medium' : ''}>{o.id}. {o.text}{o.isCorrect ? ' ✓' : ''}</div>)}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="flex gap-2 justify-end">
+              <button type="button" onClick={clearUpload} className="text-sm px-4 py-2 rounded-md border border-ink/20 hover:bg-white">Cancel</button>
+              <button type="button" onClick={importUploaded} disabled={saving || !uploadPreview.length} className="text-sm px-4 py-2 rounded-md bg-present text-white hover:opacity-90 disabled:opacity-50">
+                {saving ? 'Importing…' : `Import ${uploadPreview.length} question(s)`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {questionModal && (
         <div className="fixed inset-0 bg-ink/40 flex items-center justify-center z-50 p-4 overflow-y-auto">
           <form onSubmit={submitQuestion} className="bg-white border border-ink/10 rounded-lg p-6 w-full max-w-3xl max-h-[90vh] overflow-y-auto">
             <h3 className="text-sm font-medium text-ink mb-4">{questionModal.mode === 'create' ? 'Add Question' : 'Edit Question'}</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
+              <SelectField label="Class*" value={questionForm.classId}
+                onChange={v => { setQuestionForm({ ...questionForm, classId: v, subjectId: '', chapterId: '' }); loadModalSubjects(v); }}
+                options={classOptions} required />
+              <SelectField label="Subject*" value={questionForm.subjectId}
+                onChange={v => { setQuestionForm({ ...questionForm, subjectId: v, chapterId: '' }); loadModalChapters(v); }}
+                options={modalSubjects.map(x => ({ value: x.id, label: x.name }))} required placeholder="Select subject" />
+              <SelectField label="Chapter*" value={questionForm.chapterId} onChange={v => setQuestionForm({ ...questionForm, chapterId: v })}
+                options={modalChapters.map(x => ({ value: x.id, label: x.name }))} required placeholder="Select chapter" />
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-              <SelectField label="Chapter*" value={questionForm.chapterId} onChange={v => setQuestionForm({ ...questionForm, chapterId: v })} options={chapterOptions} required placeholder="Select chapter" />
               <SelectField label="Type*" value={questionForm.type} onChange={v => setQuestionForm({ ...questionForm, type: v })} options={QUESTION_TYPES} required />
               <Field label="Marks*" type="number" value={questionForm.marks} onChange={v => setQuestionForm({ ...questionForm, marks: Number(v) || 1 })} required />
               <SelectField label="Difficulty*" value={questionForm.difficulty} onChange={v => setQuestionForm({ ...questionForm, difficulty: v })} options={DIFFICULTY_OPTIONS} required />
@@ -700,7 +957,10 @@ export default function QuestionsBank() {
             </div>
             <Field label="Question Text*" value={questionForm.text} onChange={v => setQuestionForm({ ...questionForm, text: v })} required rows={3} />
             {['MCQ_SINGLE', 'MCQ_MULTIPLE'].includes(questionForm.type) && (
-              <Field label="Options (JSON)*" value={questionForm.content} onChange={v => setQuestionForm({ ...questionForm, content: v })} placeholder='[{"id":"A","text":"Option A","isCorrect":true},{"id":"B","text":"Option B","isCorrect":false}]' rows={4} />
+              <OptionEditor
+                options={questionForm.options}
+                onChange={(opts) => setQuestionForm({ ...questionForm, options: opts })}
+              />
             )}
             {questionForm.type === 'MATCH_THE_FOLLOWING' && (
               <Field label="Match Pairs (JSON)*" value={questionForm.content} onChange={v => setQuestionForm({ ...questionForm, content: v })} placeholder='[{"left":"Item 1","right":"Item A"},{"left":"Item 2","right":"Item B"}]' rows={4} />
@@ -732,8 +992,12 @@ export default function QuestionsBank() {
           <form onSubmit={submitBlueprint} className="bg-white border border-ink/10 rounded-lg p-6 w-full max-w-3xl max-h-[90vh] overflow-y-auto">
             <h3 className="text-sm font-medium text-ink mb-4">{blueprintModal.mode === 'create' ? 'New Blueprint' : 'Edit Blueprint'}</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-              <SelectField label="Class*" value={blueprintForm.classId} onChange={v => setBlueprintForm({ ...blueprintForm, classId: v })} options={classOptions} required />
-              <SelectField label="Subject*" value={blueprintForm.subjectId} onChange={v => setBlueprintForm({ ...blueprintForm, subjectId: v })} options={subjectOptions} required />
+              <SelectField label="Class*" value={blueprintForm.classId}
+                onChange={v => { setBlueprintForm({ ...blueprintForm, classId: v, subjectId: '', items: [] }); loadBpSubjects(v); }}
+                options={classOptions} required />
+              <SelectField label="Subject*" value={blueprintForm.subjectId}
+                onChange={v => { setBlueprintForm({ ...blueprintForm, subjectId: v, items: [] }); loadBpChapters(v); }}
+                options={bpModalSubjects.map(x => ({ value: x.id, label: x.name }))} required placeholder="Select subject" />
               <Field label="Name*" value={blueprintForm.name} onChange={v => setBlueprintForm({ ...blueprintForm, name: v })} required placeholder="e.g., FBISE Class 9 Mathematics - Annual" />
               <SelectField label="Category*" value={blueprintForm.category} onChange={v => setBlueprintForm({ ...blueprintForm, category: v })} options={BLUEPRINT_CATEGORIES} required />
               <Field label="Total Marks*" type="number" value={blueprintForm.totalMarks} onChange={v => setBlueprintForm({ ...blueprintForm, totalMarks: Number(v) || 100 })} required />
@@ -748,7 +1012,7 @@ export default function QuestionsBank() {
               <div className="space-y-3 mb-4 max-h-60 overflow-y-auto">
                 {blueprintForm.items.map((item, idx) => (
                   <div key={idx} className="grid grid-cols-2 sm:grid-cols-6 gap-2 p-3 bg-slate2/5 rounded border border-ink/10">
-                    <SelectField label="Chapter*" value={item.chapterId} onChange={v => updateBlueprintItem(idx, 'chapterId', v)} options={chapterOptions} required placeholder="Chapter" />
+                    <SelectField label="Chapter*" value={item.chapterId} onChange={v => updateBlueprintItem(idx, 'chapterId', v)} options={bpModalChapters.map(x => ({ value: x.id, label: x.name }))} required placeholder="Chapter" />
                     <SelectField label="Type" value={item.questionType} onChange={v => updateBlueprintItem(idx, 'questionType', v)} options={QUESTION_TYPES} placeholder="Any type" />
                     <SelectField label="Difficulty" value={item.difficulty} onChange={v => updateBlueprintItem(idx, 'difficulty', v)} options={DIFFICULTY_OPTIONS} placeholder="Any" />
                     <Field label="Marks" type="number" value={item.marks} onChange={v => updateBlueprintItem(idx, 'marks', v ? Number(v) : '')} placeholder="Any" />
